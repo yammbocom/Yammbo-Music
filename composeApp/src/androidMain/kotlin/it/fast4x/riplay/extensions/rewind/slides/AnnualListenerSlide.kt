@@ -70,7 +70,7 @@ fun AnnualListenerSlide(slide: RewindSlide.AnnualListener, isPageActive: Boolean
     val (rangeStart, rangeEnd) = AnnualListenerLevel.getRangeLevel(level)
     val ringColor = colors.firstOrNull() ?: Color.White
 
-    SlideFrame(year = slide.year, colors = colors, seed = 50) {
+    SlideFrame(year = slide.year, active = isPageActive, colors = colors, seed = 50) {
         Column(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,

@@ -60,7 +60,7 @@ fun IntermediateSlide(slide: RewindSlide.Intermediate, isPageActive: Boolean = f
         words.drop(firstLineCount).joinToString(" "),
     ).filter { it.isNotBlank() }
 
-    SlideFrame(year = slide.year, colors = colors, seed = 10 + slide.chapter) {
+    SlideFrame(year = slide.year, active = isPageActive, colors = colors, seed = 10 + slide.chapter) {
         androidx.compose.material3.Text(
             text = number,
             style = TextStyle(

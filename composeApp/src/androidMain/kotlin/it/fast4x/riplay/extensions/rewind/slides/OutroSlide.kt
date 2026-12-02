@@ -61,7 +61,7 @@ fun OutroSlideComposable(slide: RewindSlide.OutroSlide, isPageActive: Boolean = 
     val minutes = slide.yearMinutes.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
     val level = AnnualListenerLevel.getLevelByMinutes(minutes)
 
-    SlideFrame(year = slide.year, colors = colors, seed = 60, showFooter = false, horizontalPadding = 16.dp) {
+    SlideFrame(year = slide.year, active = isPageActive, colors = colors, seed = 60, showFooter = false, horizontalPadding = 16.dp) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -73,7 +73,7 @@ fun OutroSlideComposable(slide: RewindSlide.OutroSlide, isPageActive: Boolean = 
             Box(
                 Modifier
                     .rewindEnter(isPageActive, 0)
-                    .recordTo(layer)
+                    .recordTo(layer, enabled = isPageActive)
                     .background(Color.Black)
                     .padding(10.dp)
             ) {
@@ -116,7 +116,7 @@ private fun SummaryCard(slide: RewindSlide.OutroSlide, colors: List<Color>, leve
             .clip(shape)
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
     ) {
-        RewindAura(colors = colors, modifier = Modifier.matchParentSize(), seed = 61)
+        RewindAura(colors = colors, modifier = Modifier.matchParentSize(), seed = 61, animate = false)
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoverImage(

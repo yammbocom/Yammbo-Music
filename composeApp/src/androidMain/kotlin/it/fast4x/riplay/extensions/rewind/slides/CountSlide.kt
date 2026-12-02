@@ -65,7 +65,7 @@ fun CountSlide(slide: RewindSlide.Count, isPageActive: Boolean = false) {
     val digits = formatNumber(bigNumber).length
     val numberSize = minOf(if (isSongs) 104f else 120f, 280f / (digits * 0.56f)).sp
 
-    SlideFrame(year = slide.year, colors = colors, seed = 20 + slide.kind.ordinal) {
+    SlideFrame(year = slide.year, active = isPageActive, colors = colors, seed = 20 + slide.kind.ordinal) {
         Column(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,

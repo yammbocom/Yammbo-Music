@@ -6,14 +6,9 @@ import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -89,6 +85,9 @@ import it.fast4x.riplay.data.models.Song
 import it.fast4x.riplay.ui.styling.GeistMonoFamily
 import it.fast4x.riplay.utils.getBitmapFromUrl
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
@@ -233,14 +232,16 @@ fun MonoText(
 
 private val connectorTokens = setOf("y", "&", "and", "e", "x", "feat.", "feat", "ft.", "ft", "con", "with")
 
-/** "Bad Bunny,  y , YOVNGCHIMI" -> "Bad Bunny, YOVNGCHIMI". */
-fun cleanArtists(text: String?): String =
+/** Exact artist names of a songs.artistsText: split on commas, no blanks or connectors, no repeats. */
+fun splitArtists(text: String?): List<String> =
     text.orEmpty()
         .split(",")
         .map { it.trim() }
         .filter { it.isNotBlank() && it.lowercase() !in connectorTokens }
-        .distinct()
-        .joinToString(", ")
+        .distinctBy { it.lowercase() }
+
+/** "Bad Bunny,  y , YOVNGCHIMI" -> "Bad Bunny, YOVNGCHIMI". */
+fun cleanArtists(text: String?): String = splitArtists(text).joinToString(", ")
 
 fun formatNumber(value: Long): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(value)
 
@@ -296,8 +297,9 @@ private suspend fun loadCoverColors(context: android.content.Context, url: Strin
     coverColorCache.get(url)?.let { return it }
     val colors = withContext(Dispatchers.IO) {
         runCatching {
-            // The DB often stores 60-120 px thumbnails: always ask for a proper size.
-            val bitmap = getBitmapFromUrl(context, url.thumbnail(400) ?: url)
+            // Same bucketed URL the visible covers ask for (coil's imageLoader, software bitmap), so
+            // this is served from its caches. The DB often stores 60-120 px thumbnails.
+            val bitmap = getBitmapFromUrl(context, url.thumbnail(240) ?: url)
             val small = Bitmap.createScaledBitmap(bitmap, 64, 64, true)
             val palette = Palette.from(small).generate()
             listOfNotNull(
@@ -324,13 +326,38 @@ fun rememberCoverColors(urls: List<String?>): List<Color> {
     val key = urls.filterNotNull().filter { it.isNotBlank() }.take(6)
     val state: State<List<Color>> = produceState(initialValue = emptyList(), key) {
         if (key.isEmpty()) return@produceState
-        val perCover = key.map { loadCoverColors(context, it) }
+        val perCover = coroutineScope {
+            key.map { async { loadCoverColors(context, it) } }.awaitAll()
+        }
         val merged = buildList {
             for (round in 0 until 2) perCover.forEach { list -> list.getOrNull(round)?.let(::add) }
         }.distinct().take(6)
         value = merged
     }
     return state.value
+}
+
+// ---------------------------------------------------------------------------------------------
+// Looping phase: runs only while [active], so hidden pages cost nothing
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A value that grows by 1 every [periodMs] while [active] and holds still otherwise (a hidden page
+ * draws a static frame). Read it in the draw phase only.
+ */
+@Composable
+fun rememberLoopPhase(periodMs: Int, active: Boolean): State<Float> {
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(active, periodMs) {
+        if (active) {
+            while (true) {
+                phase.animateTo(phase.value + 1f, tween(periodMs, easing = LinearEasing))
+                // Guards against a zero animation scale finishing instantly in a tight loop.
+                withFrameNanos { }
+            }
+        }
+    }
+    return phase.asState()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -357,6 +384,7 @@ fun RewindAura(
     colors: List<Color>,
     modifier: Modifier = Modifier,
     seed: Int = 0,
+    animate: Boolean = true,
 ) {
     val fallback = Color.White.copy(alpha = 0.10f)
     val c0 by animateColorAsState(colors.getOrNull(0) ?: fallback, tween(800), label = "aura0")
@@ -366,10 +394,9 @@ fun RewindAura(
     )
     val blobAlpha by animateFloatAsState(if (colors.isEmpty()) 0.6f else 1f, tween(800), label = "auraAlpha")
 
-    val transition = rememberInfiniteTransition(label = "aura")
-    val t0 = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing)), label = "t0")
-    val t1 = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(18_000, easing = LinearEasing)), label = "t1")
-    val t2 = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(22_000, easing = LinearEasing)), label = "t2")
+    val t0 = rememberLoopPhase(14_000, animate)
+    val t1 = rememberLoopPhase(18_000, animate)
+    val t2 = rememberLoopPhase(22_000, animate)
 
     val phase = remember(seed) { (seed * 0.37f) % 1f }
 
@@ -513,44 +540,35 @@ fun Modifier.rewindEnter(active: Boolean, index: Int): Modifier = composed {
     }
 }
 
-/** Slow "breathing" scale, for hero covers. */
-fun Modifier.breathing(): Modifier = composed {
-    val transition = rememberInfiniteTransition(label = "breathing")
-    val scale = transition.animateFloat(
-        1f, 1.035f,
-        infiniteRepeatable(tween(4_000, easing = EaseInOutSine), RepeatMode.Reverse),
-        label = "breathingScale",
-    )
+/** Slow "breathing" scale, for hero covers. Still while not [active]. */
+fun Modifier.breathing(active: Boolean = true): Modifier = composed {
+    val phase = rememberLoopPhase(8_000, active)
     graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
+        val scale = 1f + 0.035f * (0.5f - 0.5f * cos(2f * PI.toFloat() * phase.value))
+        scaleX = scale
+        scaleY = scale
     }
 }
 
-/** Four bars that dance while a preview plays. */
+/** Four bars that dance while [active] (the preview is playing). */
 @Composable
 fun EqualizerBars(active: Boolean, modifier: Modifier = Modifier, color: Color = Color.White) {
-    val transition = rememberInfiniteTransition(label = "eq")
-    val durations = intArrayOf(520, 380, 610, 450)
-    val heights = durations.mapIndexed { i, d ->
-        transition.animateFloat(
-            0.25f, 1f,
-            infiniteRepeatable(tween(d, easing = EaseInOutSine), RepeatMode.Reverse),
-            label = "eq$i",
-        )
-    }
+    val phase = rememberLoopPhase(1_000, active)
+    val speeds = remember { floatArrayOf(1f, 1.37f, 0.85f, 1.2f) }
     Row(
         modifier.height(14.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        heights.forEach { h ->
+        speeds.forEachIndexed { i, speed ->
             Box(
                 Modifier
                     .width(3.dp)
                     .fillMaxHeight()
                     .graphicsLayer {
-                        scaleY = if (active) h.value else 0.2f
+                        scaleY = if (active) {
+                            0.25f + 0.75f * (0.5f - 0.5f * cos(2f * PI.toFloat() * (phase.value * speed + i * 0.23f)))
+                        } else 0.2f
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                     }
                     .clip(RoundedCornerShape(1.5.dp))
@@ -756,13 +774,14 @@ fun SlideFrame(
     seed: Int,
     modifier: Modifier = Modifier,
     showFooter: Boolean = true,
+    active: Boolean = true,
     horizontalPadding: Dp = 24.dp,
     backdrop: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     val insets = LocalRewindInsets.current
     Box(modifier.fillMaxSize()) {
-        RewindAura(colors = colors, seed = seed)
+        RewindAura(colors = colors, seed = seed, animate = active)
         backdrop()
         Column(
             Modifier
@@ -781,16 +800,24 @@ fun SlideFrame(
     }
 }
 
-/** Records what the modifier draws into [layer] so it can be shared as an image. */
-fun Modifier.recordTo(layer: GraphicsLayer): Modifier = drawWithContent {
-    layer.record { this@drawWithContent.drawContent() }
-    drawLayer(layer)
-}
+/**
+ * Records what the modifier draws into [layer] so it can be shared as an image. Only turn it on
+ * for the page that is on screen: recording costs a second draw of the whole page.
+ */
+fun Modifier.recordTo(layer: GraphicsLayer, enabled: Boolean = true): Modifier =
+    if (!enabled) this else drawWithContent {
+        layer.record { this@drawWithContent.drawContent() }
+        drawLayer(layer)
+    }
 
 /** Turns a recorded layer into a bitmap ready for [it.fast4x.riplay.extensions.visualbitmap.shareImage]. */
-suspend fun GraphicsLayer.toShareBitmap(): Bitmap? = runCatching {
+suspend fun GraphicsLayer.toShareBitmap(): Bitmap? = try {
     toImageBitmap().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-}.getOrNull()
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: Exception) {
+    null
+}
 
 /** Adds a no-ripple clickable (page-level taps). */
 fun Modifier.plainClickable(onClick: () -> Unit): Modifier = composed {

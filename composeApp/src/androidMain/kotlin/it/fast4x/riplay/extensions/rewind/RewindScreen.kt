@@ -83,6 +83,7 @@ import it.fast4x.riplay.extensions.rewind.ui.recordTo
 import it.fast4x.riplay.extensions.rewind.ui.toShareBitmap
 import it.fast4x.riplay.extensions.rewind.utils.rewindPauseMedia
 import it.fast4x.riplay.extensions.rewind.utils.rewindPlayMedia
+import it.fast4x.riplay.extensions.rewind.utils.rewindResumeMedia
 import it.fast4x.riplay.extensions.visualbitmap.shareImage
 import it.fast4x.riplay.ui.components.themed.LoaderScreen
 import it.fast4x.riplay.ui.components.themed.LoadingErrorScreen
@@ -187,16 +188,26 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
         startedPlayback = true
     }
 
+    // Pause button, long press and the share sheet also silence the preview that Rewind started.
+    val audioPaused = userPaused || holding || sharing
+    val audioPausedNow by rememberUpdatedState(audioPaused)
+
     val currentPage = pagerState.currentPage
     LaunchedEffect(currentPage) {
         val preview = slides.getOrNull(currentPage)?.previewSong()
         if (preview != null) {
             delay(500)
+            while (audioPausedNow) delay(150)
             playSong(preview)
         } else if (startedPlayback) {
             rewindPauseMedia(binder)
             startedPlayback = false
         }
+    }
+    LaunchedEffect(audioPaused) {
+        if (!startedPlayback) return@LaunchedEffect
+        if (audioPaused) rewindPauseMedia(binder)
+        else rewindResumeMedia(slides.getOrNull(currentPage)?.previewSong(), binder)
     }
 
     // Auto-advance. Driven by frame times (not by animations), so it keeps working when the
@@ -228,8 +239,17 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
             share = { layer ->
                 sharing = true
                 scope.launch {
-                    val bitmap = layer.toShareBitmap()
-                    if (bitmap != null) shareImage(context, bitmap) else sharing = false
+                    var launched = false
+                    try {
+                        val bitmap = layer.toShareBitmap()
+                        if (bitmap != null) {
+                            shareImage(context, bitmap)
+                            launched = true
+                        }
+                    } finally {
+                        // When the chooser opened, ON_RESUME clears the flag on the way back.
+                        if (!launched) sharing = false
+                    }
                 }
             },
             restart = { scope.launch { pagerState.animateScrollToPage(0) } },
@@ -281,7 +301,7 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
                                     alpha = 1f - 0.5f * o
                                 }
                             }
-                            .recordTo(layers[pageIndex])
+                            .recordTo(layers[pageIndex], enabled = pagerState.currentPage == pageIndex)
                     ) {
                         RewindSlideContent(
                             slide = slides[pageIndex],

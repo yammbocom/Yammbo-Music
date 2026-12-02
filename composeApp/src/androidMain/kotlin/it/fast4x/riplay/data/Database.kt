@@ -2871,21 +2871,6 @@ interface Database {
     @RewriteQueriesToDropUnusedColumns
     fun playlistMostListenedByYear(year: Int, limit: Int = 1): Flow<List<PlaylistMostListened?>>
 
-    // Songs store their artists as one text ("A, B"), so the artist matches when its name is inside
-    // that text. Local ("local:") artists duplicate online ones: one row per lower-cased name, taking
-    // the row that has a picture (SQLite takes bare columns from the MAX row).
-    @Transaction
-    @Query("SELECT Artist.*, ((SUM(Event.playTime) / 60) / 1000) as minutes, " +
-            "(SELECT S2.thumbnailUrl FROM Song S2 WHERE S2.thumbnailUrl IS NOT NULL AND LENGTH(Artist.name) > 1 " +
-            "AND S2.artistsText LIKE '%' || Artist.name || '%' LIMIT 1) AS fallbackThumbnailUrl, " +
-            "MAX(CASE WHEN Artist.thumbnailUrl IS NULL THEN 0 ELSE 1 END) AS hasPicture FROM Event " +
-            "INNER JOIN Song ON Song.id = Event.songId " +
-            "INNER JOIN Artist ON LENGTH(Artist.name) > 1 AND Song.artistsText LIKE '%' || Artist.name || '%' " +
-            "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
-            "GROUP BY LOWER(Artist.name) ORDER BY SUM(Event.playTime) DESC LIMIT :limit")
-    @RewriteQueriesToDropUnusedColumns
-    fun artistMostListenedByYear(year: Int, limit: Int = 1): Flow<List<ArtistMostListened?>>
-
     @Transaction
     @Query("SELECT COUNT(DISTINCT Song.id) AS songs, ((SUM(Event.playTime) / 60) / 1000) as minutes " +
             "FROM Event INNER JOIN Song ON Song.id = Event.songId " +
@@ -2903,14 +2888,6 @@ interface Database {
             "AND Album.title IS NOT NULL AND TRIM(Album.title) <> '' AND Album.title <> 'Yammbo Music'")
     @RewriteQueriesToDropUnusedColumns
     fun albumsListenedCountByYear(year: Int): Flow<AlbumsListenedCount?>
-
-    @Transaction
-    @Query("SELECT COUNT(DISTINCT LOWER(Artist.name)) as artists, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Event " +
-            "INNER JOIN Song ON Song.id = Event.songId " +
-            "INNER JOIN Artist ON LENGTH(Artist.name) > 1 AND Song.artistsText LIKE '%' || Artist.name || '%' " +
-            "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year ")
-    @RewriteQueriesToDropUnusedColumns
-    fun artistsListenedCountByYear(year: Int): Flow<ArtistsListenedCount?>
 
     @Transaction
     @Query("SELECT COUNT(DISTINCT Playlist.id) as playlists, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Playlist " +
@@ -2935,11 +2912,18 @@ interface Database {
             "GROUP BY Song.id ORDER BY SUM(Event.playTime) DESC LIMIT 1")
     fun rewindSongOfAlbum(year: Int, albumId: String): Song?
 
-    @Query("SELECT Song.* FROM Event INNER JOIN Song ON Song.id = Event.songId " +
-            "WHERE LENGTH(:artistName) > 1 AND Song.artistsText LIKE '%' || :artistName || '%' " +
-            "AND CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
-            "GROUP BY Song.id ORDER BY SUM(Event.playTime) DESC LIMIT 1")
-    fun rewindSongOfArtist(year: Int, artistName: String): Song?
+    // Rewind aggregates artists in Kotlin from this: minutes per song for the year (one row per song).
+    @Query("SELECT Song.*, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Event " +
+            "INNER JOIN Song ON Song.id = Event.songId " +
+            "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
+            "GROUP BY Song.id")
+    @RewriteQueriesToDropUnusedColumns
+    fun rewindSongMinutesByYear(year: Int): List<SongMostListened>
+
+    // Exact (case-insensitive) artist lookup, preferring a row that has a picture and an online id.
+    @Query("SELECT * FROM Artist WHERE LOWER(name) = LOWER(:name) " +
+            "ORDER BY (thumbnailUrl IS NULL), (id LIKE 'local:%') LIMIT 1")
+    fun rewindArtistByName(name: String): Artist?
 
     @Query("SELECT Song.* FROM Event INNER JOIN Song ON Song.id = Event.songId " +
             "INNER JOIN SongPlaylistMap ON SongPlaylistMap.songId = Song.id " +

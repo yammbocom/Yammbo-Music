@@ -72,7 +72,7 @@ internal fun TopListSlide(
     val colors = rememberCoverColors(rows.firstOrNull()?.coverUrl)
     val maxMinutes = rows.maxOfOrNull { it.minutes }?.coerceAtLeast(1L) ?: 1L
 
-    SlideFrame(year = year, colors = colors, seed = seed, horizontalPadding = 20.dp) {
+    SlideFrame(year = year, active = isPageActive, colors = colors, seed = seed, horizontalPadding = 20.dp) {
         Column(
             Modifier
                 .fillMaxSize()

@@ -5,7 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import it.fast4x.riplay.data.Database
 import it.fast4x.riplay.extensions.rewind.utils.getRewindYear
+import it.fast4x.riplay.data.models.Artist
+import it.fast4x.riplay.extensions.rewind.ui.splitArtists
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -43,110 +47,115 @@ class RewindViewModel(y: Int? = null): ViewModel(), ViewModelProvider.Factory  {
         loadRewindData()
     }
 
+    // One snapshot: the Event table keeps changing while Rewind is open (the previews log plays),
+    // and the pages must not move under the user's finger.
     private fun loadRewindData() {
         viewModelScope.launch {
-
-            combine(
-
-                Database.songMostListenedByYear(year, 10),
-                Database.albumMostListenedByYear(year, 10),
-                Database.artistMostListenedByYear(year, 10),
-                Database.playlistMostListenedByYear(year, 10),
-
-
-                Database.songsListenedCountByYear(year),
-                Database.albumsListenedCountByYear(year),
-                Database.artistsListenedCountByYear(year),
-                Database.playlistsListenedCountByYear(year),
-                Database.minutesListenedByYear(year)
-            ) { results ->
-
-                @Suppress("UNCHECKED_CAST")
-                val songs = results[0] as List<SongMostListened?>
-                val topSong = songs.firstOrNull()
-                val favSong = topSong?.let {
-                    AchievementData(
-                        title = it.song.title,
-                        subtitle = it.song.artistsText,
-                        thumbnailUrl = it.song.thumbnailUrl,
-                        minutes = it.minutes,
-                        songPreview = it.song
-                    )
-                }
-
-                @Suppress("UNCHECKED_CAST")
-                val albums = results[1] as List<AlbumMostListened?>
-                val favAlbum = albums.firstOrNull()?.let {
-                    AchievementData(
-                        title = it.album.title,
-                        subtitle = it.album.authorsText ?: it.fallbackArtists,
-                        thumbnailUrl = it.coverUrl(),
-                        minutes = it.minutes,
-                        songPreview = Database.rewindSongOfAlbum(year, it.album.id)
-                    )
-                }
-
-                @Suppress("UNCHECKED_CAST")
-                val artists = results[2] as List<ArtistMostListened?>
-                val favArtist = artists.firstOrNull()?.let {
-                    val name = it.artist.name
-                    AchievementData(
-                        title = name,
-                        subtitle = null,
-                        thumbnailUrl = it.coverUrl(),
-                        minutes = it.minutes,
-                        songPreview = name?.let { n -> Database.rewindSongOfArtist(year, n) }
-                    )
-                }
-
-                @Suppress("UNCHECKED_CAST")
-                val playlists = results[3] as List<PlaylistMostListened?>
-                val favPlaylist = playlists.firstOrNull()?.let {
-                    val preview = Database.rewindSongOfPlaylist(year, it.playlist.id)
-                    AchievementData(
-                        title = it.playlist.name,
-                        subtitle = null,
-                        thumbnailUrl = it.coverUrl ?: preview?.thumbnailUrl,
-                        minutes = it.minutes,
-                        songPreview = preview
-                    )
-                }
-
-                val sCount = results[4] as SongsListenedCount?
-                val aCount = results[5] as AlbumsListenedCount?
-                val arCount = results[6] as ArtistsListenedCount?
-                val pCount = results[7] as PlaylistsListenedCount?
-                val totals = TotalsData(
-                    songsCount = sCount?.songs ?: 0,
-                    songsMinutes = sCount?.minutes ?: 0,
-                    albumsCount = aCount?.albums ?: 0,
-                    albumsMinutes = aCount?.minutes ?: 0,
-                    artistsCount = arCount?.artists ?: 0,
-                    artistsMinutes = arCount?.minutes ?: 0,
-                    playlistsCount = pCount?.playlists ?: 0,
-                    playlistsMinutes = pCount?.minutes ?: 0
-                )
-
-                RewindUiState(
-                    isLoading = false,
-                    topSongs = songs,
-                    topAlbums = albums,
-                    topArtists = artists,
-                    topPlaylists = playlists,
-                    favoriteSong = favSong,
-                    favoriteAlbum = favAlbum,
-                    favoriteArtist = favArtist,
-                    favoritePlaylist = favPlaylist,
-                    totals = totals,
-                    yearMinutes = results[8] as Long,
-                    year = year
-                )
-            }.flowOn(Dispatchers.IO).catch { e ->
+            try {
+                _uiState.value = withContext(Dispatchers.IO) { loadSnapshot() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 Timber.e(e, "Rewind: could not load the data")
                 _uiState.value = RewindUiState(isLoading = false, year = year)
-            }.collect { state ->
-                _uiState.value = state
             }
         }
+    }
+
+    private class ArtistAcc(val name: String) {
+        var minutes = 0L
+        var bestSong: SongMostListened? = null
+    }
+
+    private suspend fun loadSnapshot(): RewindUiState {
+        val songs: List<SongMostListened?> = Database.songMostListenedByYear(year, 10).first()
+        val albums: List<AlbumMostListened?> = Database.albumMostListenedByYear(year, 10).first()
+        val playlists: List<PlaylistMostListened?> = Database.playlistMostListenedByYear(year, 10).first()
+        val sCount = Database.songsListenedCountByYear(year).first()
+        val aCount = Database.albumsListenedCountByYear(year).first()
+        val pCount = Database.playlistsListenedCountByYear(year).first()
+        val yearMinutes = Database.minutesListenedByYear(year).first()
+
+        // Artists: exact names from each song's text, minutes summed per artist (a song with two
+        // artists counts for both).
+        val accs = HashMap<String, ArtistAcc>()
+        Database.rewindSongMinutesByYear(year).forEach { item ->
+            splitArtists(item.song.artistsText).forEach { name ->
+                val acc = accs.getOrPut(name.lowercase()) { ArtistAcc(name) }
+                acc.minutes += item.minutes
+                if ((acc.bestSong?.minutes ?: -1L) < item.minutes) acc.bestSong = item
+            }
+        }
+        val topArtistAccs = accs.values.sortedByDescending { it.minutes }.take(10)
+        val artists = topArtistAccs.map { acc ->
+            val fallbackCover = acc.bestSong?.song?.thumbnailUrl
+            val artist = Database.rewindArtistByName(acc.name)
+                ?: Artist(id = "rewind:${acc.name.lowercase()}", name = acc.name)
+            ArtistMostListened(artist, acc.minutes, fallbackCover)
+        }
+
+        val favSong = songs.firstOrNull()?.let {
+            AchievementData(
+                title = it.song.title,
+                subtitle = it.song.artistsText,
+                thumbnailUrl = it.song.thumbnailUrl,
+                minutes = it.minutes,
+                songPreview = it.song
+            )
+        }
+        val favAlbum = albums.firstOrNull()?.let {
+            AchievementData(
+                title = it.album.title,
+                subtitle = it.album.authorsText ?: it.fallbackArtists,
+                thumbnailUrl = it.coverUrl(),
+                minutes = it.minutes,
+                songPreview = Database.rewindSongOfAlbum(year, it.album.id)
+            )
+        }
+        val favArtist = artists.firstOrNull()?.let { top ->
+            AchievementData(
+                title = top.artist.name,
+                subtitle = null,
+                thumbnailUrl = top.coverUrl(),
+                minutes = top.minutes,
+                songPreview = topArtistAccs.first().bestSong?.song
+            )
+        }
+        val favPlaylist = playlists.firstOrNull()?.let {
+            val preview = Database.rewindSongOfPlaylist(year, it.playlist.id)
+            AchievementData(
+                title = it.playlist.name,
+                subtitle = null,
+                thumbnailUrl = it.coverUrl ?: preview?.thumbnailUrl,
+                minutes = it.minutes,
+                songPreview = preview
+            )
+        }
+
+        val totals = TotalsData(
+            songsCount = sCount?.songs ?: 0,
+            songsMinutes = sCount?.minutes ?: 0,
+            albumsCount = aCount?.albums ?: 0,
+            albumsMinutes = aCount?.minutes ?: 0,
+            artistsCount = accs.size,
+            artistsMinutes = yearMinutes,
+            playlistsCount = pCount?.playlists ?: 0,
+            playlistsMinutes = pCount?.minutes ?: 0
+        )
+
+        return RewindUiState(
+            isLoading = false,
+            topSongs = songs,
+            topAlbums = albums,
+            topArtists = artists,
+            topPlaylists = playlists,
+            favoriteSong = favSong,
+            favoriteAlbum = favAlbum,
+            favoriteArtist = favArtist,
+            favoritePlaylist = favPlaylist,
+            totals = totals,
+            yearMinutes = yearMinutes,
+            year = year
+        )
     }
 }

@@ -26,3 +26,9 @@ fun rewindPauseMedia(binder: PlayerService.Binder?) {
     binder.player.pause()
     binder.onlinePlayer?.pause()
 }
+@OptIn(UnstableApi::class)
+fun rewindResumeMedia(song: Song?, binder: PlayerService.Binder?) {
+    if (binder == null || song == null) return
+
+    if (song.isLocal) binder.player.play() else binder.onlinePlayer?.play()
+}

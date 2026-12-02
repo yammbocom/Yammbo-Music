@@ -1,12 +1,6 @@
 package it.fast4x.riplay.extensions.rewind.slides
 
 import android.os.Build
-import androidx.compose.animation.core.EaseInOutSine
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +41,7 @@ import it.fast4x.riplay.extensions.rewind.ui.MonoText
 import it.fast4x.riplay.extensions.rewind.ui.SlideFrame
 import it.fast4x.riplay.extensions.rewind.ui.displayStyle
 import it.fast4x.riplay.extensions.rewind.ui.rememberCoverColors
+import it.fast4x.riplay.extensions.rewind.ui.rememberLoopPhase
 import it.fast4x.riplay.extensions.rewind.ui.rewindEnter
 
 /** Opening page: a slowly drifting, blurred collage of the year's covers under a giant "Rewind". */
@@ -56,12 +51,13 @@ fun IntroSlide(slide: RewindSlide.IntroSlide, isPageActive: Boolean = false) {
 
     SlideFrame(
         year = slide.year,
+        active = isPageActive,
         colors = colors,
         seed = 1,
         showFooter = false,
         backdrop = {
             if (slide.covers.isNotEmpty()) {
-                CoverCollage(slide.covers)
+                CoverCollage(slide.covers, isPageActive)
                 // Darkens the collage so the type always wins.
                 Box(
                     Modifier
@@ -133,13 +129,9 @@ fun IntroSlide(slide: RewindSlide.IntroSlide, isPageActive: Boolean = false) {
             )
         }
 
-        val pulse = rememberInfiniteTransition(label = "tapPulse").animateFloat(
-            0.35f, 1f,
-            infiniteRepeatable(tween(1100, easing = EaseInOutSine), RepeatMode.Reverse),
-            label = "tapPulseAlpha",
-        )
+        val pulse = rememberLoopPhase(2_200, isPageActive)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Box(Modifier.rewindEnter(isPageActive, 6).graphicsLayer { alpha = pulse.value * 0.9f }) {
+            Box(Modifier.rewindEnter(isPageActive, 6).graphicsLayer { alpha = (0.675f + 0.325f * kotlin.math.sin(2f * Math.PI.toFloat() * pulse.value)) * 0.9f }) {
                 Eyebrow(stringResource(R.string.rwx_tap_to_start), textAlign = TextAlign.Center, alpha = 1f)
             }
         }
@@ -148,13 +140,9 @@ fun IntroSlide(slide: RewindSlide.IntroSlide, isPageActive: Boolean = false) {
 
 /** 3x3 grid of covers, tilted and larger than the screen, drifting upward and back. */
 @Composable
-private fun CoverCollage(covers: List<String?>) {
+private fun CoverCollage(covers: List<String?>, active: Boolean) {
     val tiles = List(9) { covers[it % covers.size] }
-    val drift = rememberInfiniteTransition(label = "collage").animateFloat(
-        -40f, 40f,
-        infiniteRepeatable(tween(16_000, easing = EaseInOutSine), RepeatMode.Reverse),
-        label = "collageDrift",
-    )
+    val drift = rememberLoopPhase(16_000, active)
     // Blur is a no-op below Android 12; the darkening overlay keeps it readable either way.
     val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(14.dp) else Modifier
     Column(
@@ -164,7 +152,7 @@ private fun CoverCollage(covers: List<String?>) {
                 rotationZ = -8f
                 scaleX = 1.45f
                 scaleY = 1.45f
-                translationY = drift.value
+                translationY = 40f * kotlin.math.sin(2f * Math.PI.toFloat() * drift.value)
                 alpha = 0.9f
             }
             .then(blurModifier),

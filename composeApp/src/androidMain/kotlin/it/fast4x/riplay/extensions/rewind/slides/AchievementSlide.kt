@@ -65,6 +65,7 @@ private fun AchievementSlide(
 
     SlideFrame(
         year = year,
+        active = isPageActive,
         colors = colors,
         seed = seed,
         backdrop = {
@@ -103,7 +104,7 @@ private fun AchievementSlide(
                         size = coverSize,
                         shape = shape,
                         modifier = Modifier
-                            .breathing()
+                            .breathing(isPageActive)
                             .shadow(28.dp, shape, clip = false),
                     )
                 }
