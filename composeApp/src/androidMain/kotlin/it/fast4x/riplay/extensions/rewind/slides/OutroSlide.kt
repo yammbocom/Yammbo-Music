@@ -1,6 +1,5 @@
 package it.fast4x.riplay.extensions.rewind.slides
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,12 +68,11 @@ fun OutroSlideComposable(slide: RewindSlide.OutroSlide, isPageActive: Boolean = 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // What gets shared: the card on a plain black frame (no transparent corners).
+            // What gets shared: the card on a black matte (added only to the shared image).
             Box(
                 Modifier
                     .rewindEnter(isPageActive, 0)
-                    .recordTo(layer, enabled = isPageActive)
-                    .background(Color.Black)
+                    .recordTo(layer, enabled = isPageActive, matte = Color.Black)
                     .padding(10.dp)
             ) {
                 SummaryCard(slide, colors, level.rwxTitle)

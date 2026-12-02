@@ -1,16 +1,17 @@
 package it.fast4x.riplay.extensions.rewind.slides
 
-import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -44,7 +44,7 @@ import it.fast4x.riplay.extensions.rewind.ui.rememberCoverColors
 import it.fast4x.riplay.extensions.rewind.ui.rememberLoopPhase
 import it.fast4x.riplay.extensions.rewind.ui.rewindEnter
 
-/** Opening page: a slowly drifting, blurred collage of the year's covers under a giant "Rewind". */
+/** Opening page: a drifting wall of the year's covers fading into a giant "Rewind". */
 @Composable
 fun IntroSlide(slide: RewindSlide.IntroSlide, isPageActive: Boolean = false) {
     val colors = rememberCoverColors(slide.covers.take(3))
@@ -64,18 +64,23 @@ fun IntroSlide(slide: RewindSlide.IntroSlide, isPageActive: Boolean = false) {
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.55f),
-                                0.5f to Color.Black.copy(alpha = 0.62f),
-                                1f to Color.Black.copy(alpha = 0.9f),
+                                0f to Color.Black.copy(alpha = 0.25f),
+                                0.3f to Color.Black.copy(alpha = 0.35f),
+                                0.52f to Color.Black.copy(alpha = 0.88f),
+                                0.62f to Color.Black,
+                                1f to Color.Black,
                             )
                         )
                 )
             }
         },
     ) {
+        // Text sits low, under the cover wall; the bottom padding leaves room for "tap to start".
         Column(
-            Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = 44.dp),
+            verticalArrangement = Arrangement.Bottom,
             horizontalAlignment = Alignment.Start,
         ) {
             Box(
@@ -138,41 +143,44 @@ fun IntroSlide(slide: RewindSlide.IntroSlide, isPageActive: Boolean = false) {
     }
 }
 
-/** 3x3 grid of covers, tilted and larger than the screen, drifting upward and back. */
+/**
+ * A wall of sharp, square covers, tilted and wider than the screen. Rows drift sideways in
+ * alternating directions; the overlay fades the wall into black behind the title.
+ */
 @Composable
 private fun CoverCollage(covers: List<String?>, active: Boolean) {
-    val tiles = List(9) { covers[it % covers.size] }
-    val drift = rememberLoopPhase(16_000, active)
-    // Blur is a no-op below Android 12; the darkening overlay keeps it readable either way.
-    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(14.dp) else Modifier
-    Column(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                rotationZ = -8f
-                scaleX = 1.45f
-                scaleY = 1.45f
-                translationY = 40f * kotlin.math.sin(2f * Math.PI.toFloat() * drift.value)
-                alpha = 0.9f
-            }
-            .then(blurModifier),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        repeat(3) { row ->
-            Row(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                repeat(3) { col ->
-                    CoverImage(
-                        url = tiles[row * 3 + col],
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize(),
-                        shape = RoundedCornerShape(12.dp),
-                    )
+    val drift = rememberLoopPhase(18_000, active)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val columns = 4
+        val gap = 8.dp
+        val tile = (maxWidth * 1.3f - gap * (columns - 1)) / columns
+        val rows = ((maxHeight * 0.7f) / (tile + gap)).toInt() + 2
+        Column(
+            Modifier
+                .requiredWidth(maxWidth * 1.3f)
+                .align(Alignment.TopCenter)
+                .graphicsLayer {
+                    rotationZ = -7f
+                    translationY = -tile.toPx() * 0.35f
+                },
+            verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            repeat(rows) { row ->
+                val direction = if (row % 2 == 0) 1f else -1f
+                Row(
+                    Modifier.graphicsLayer {
+                        translationX = direction * tile.toPx() * 0.25f *
+                            kotlin.math.sin(2f * Math.PI.toFloat() * drift.value)
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    repeat(columns) { col ->
+                        CoverImage(
+                            url = covers[(row * columns + col + row) % covers.size],
+                            size = tile,
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                    }
                 }
             }
         }

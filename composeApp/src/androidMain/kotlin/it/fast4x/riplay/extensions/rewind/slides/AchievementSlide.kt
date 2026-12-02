@@ -73,8 +73,8 @@ private fun AchievementSlide(
                 url = data.thumbnailUrl,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (canBlur) Modifier.blur(48.dp) else Modifier)
-                    .alpha(if (canBlur) 0.42f else 0.2f),
+                    .then(if (canBlur) Modifier.blur(96.dp) else Modifier)
+                    .alpha(if (canBlur) 0.36f else 0.2f),
                 shape = RectangleShape,
             )
         },

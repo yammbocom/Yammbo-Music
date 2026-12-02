@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rewind (year in review) -->
+    <string name="rwx_rewind">Rewind</string>
+    <string name="rwx_list_title">Tus Rewinds</string>
+    <string name="rwx_your_year">Tu año en música</string>
+    <string name="rwx_view_rewind">Ver mi Rewind</string>
+    <string name="rwx_previous_years">Años anteriores</string>
+    <string name="rwx_tap_to_start">Toca para empezar</string>
+    <string name="rwx_private_note">Calculado en tu dispositivo: tus datos no salen del móvil</string>
+    <string name="rwx_intro_eyebrow">Tu año en música</string>
+    <string name="rwx_intro_line">Tus canciones, artistas y minutos de %1$d, solo para ti.</string>
+    <string name="rwx_footer">Yammbo Music · Rewind %1$d</string>
+    <string name="rwx_card_eyebrow">Rewind · %1$d</string>
+
+    <!-- Chapters -->
+    <string name="rwx_chapter">Capítulo %1$s</string>
+    <string name="rwx_ch1_title">Tus números</string>
+    <string name="rwx_ch1_sub">Lo que escuchaste, en cifras.</string>
+    <string name="rwx_ch2_title">Tu top del año</string>
+    <string name="rwx_ch2_sub">Lo que más sonó en tus auriculares.</string>
+    <string name="rwx_ch3_title">Tus récords</string>
+    <string name="rwx_ch3_sub">Lo que más repetiste este año.</string>
+    <string name="rwx_ch4_title">Tu nivel</string>
+    <string name="rwx_ch4_sub">Qué tipo de oyente fuiste.</string>
+
+    <!-- Counts -->
+    <string name="rwx_minutes_listened">Minutos escuchados</string>
+    <string name="rwx_equivalent">Eso son %1$s de música</string>
+    <string name="rwx_and">%1$s y %2$s</string>
+    <plurals name="rwx_days">
+        <item quantity="one">%1$s día</item>
+        <item quantity="other">%1$s días</item>
+    </plurals>
+    <plurals name="rwx_hours">
+        <item quantity="one">%1$s hora</item>
+        <item quantity="other">%1$s horas</item>
+    </plurals>
+    <plurals name="rwx_minutes">
+        <item quantity="one">%1$s minuto</item>
+        <item quantity="other">%1$s minutos</item>
+    </plurals>
+    <plurals name="rwx_songs">
+        <item quantity="one">%1$s canción</item>
+        <item quantity="other">%1$s canciones</item>
+    </plurals>
+    <plurals name="rwx_albums">
+        <item quantity="one">%1$s álbum</item>
+        <item quantity="other">%1$s álbumes</item>
+    </plurals>
+    <plurals name="rwx_artists">
+        <item quantity="one">%1$s artista</item>
+        <item quantity="other">%1$s artistas</item>
+    </plurals>
+    <plurals name="rwx_playlists">
+        <item quantity="one">%1$s playlist</item>
+        <item quantity="other">%1$s playlists</item>
+    </plurals>
+    <string name="rwx_min_short">%1$s min</string>
+    <string name="rwx_count_songs_sub">Canciones distintas que pusiste a sonar.</string>
+    <string name="rwx_count_albums_sub">Álbumes distintos que recorriste.</string>
+    <string name="rwx_count_artists_sub">Artistas distintos en tu año.</string>
+    <string name="rwx_count_playlists_sub">Playlists con las que sonaste.</string>
+    <string name="rwx_count_minutes_line">%1$s de escucha</string>
+
+    <string name="rwx_label_songs">canciones</string>
+    <string name="rwx_label_albums">álbumes</string>
+    <string name="rwx_label_artists">artistas</string>
+    <string name="rwx_label_playlists">playlists</string>
+    <string name="rwx_eyebrow_songs">Canciones</string>
+    <string name="rwx_eyebrow_albums">Álbumes</string>
+    <string name="rwx_eyebrow_artists">Artistas</string>
+    <string name="rwx_eyebrow_playlists">Playlists</string>
+    <string name="rwx_level_of">de %1$d</string>
+    <string name="rwx_nav_tap">Toca para continuar</string>
+
+    <!-- Top lists -->
+    <string name="rwx_top_songs">Tus canciones más escuchadas</string>
+    <string name="rwx_top_albums">Tus álbumes más escuchados</string>
+    <string name="rwx_top_artists">Tus artistas más escuchados</string>
+    <string name="rwx_top_playlists">Tus playlists más escuchadas</string>
+    <string name="rwx_playlist_songs">%1$s canciones</string>
+
+    <!-- Favourites -->
+    <string name="rwx_fav_song">Tu canción del año</string>
+    <string name="rwx_fav_album">Tu álbum del año</string>
+    <string name="rwx_fav_artist">Tu artista del año</string>
+    <string name="rwx_fav_playlist">Tu playlist del año</string>
+    <string name="rwx_listened_min_f">Escuchada %1$s min</string>
+    <string name="rwx_listened_min_m">Escuchado %1$s min</string>
+
+    <!-- Annual level -->
+    <string name="rwx_annual_eyebrow">Tu nivel de oyente %1$d</string>
+    <string name="rwx_next_level">Te faltan %1$s minutos para «%2$s»</string>
+    <string name="rwx_max_level">¡Nivel máximo!</string>
+
+    <!-- Outro and chrome -->
+    <string name="rwx_share">Compartir</string>
+    <string name="rwx_share_rewind">Compartir mi Rewind</string>
+    <string name="rwx_replay">Ver de nuevo</string>
+    <string name="rwx_thanks">Gracias por escuchar con Yammbo Music</string>
+    <string name="rwx_pause">Pausar</string>
+    <string name="rwx_resume">Reanudar</string>
+    <string name="rwx_close">Cerrar</string>
+    <string name="rwx_outro_artists">Artistas</string>
+    <string name="rwx_outro_songs">Canciones</string>
+    <string name="rwx_outro_minutes">Minutos</string>
+    <string name="rwx_outro_level">Nivel</string>
+    <string name="rwx_outro_site">music.yammbo.com</string>
+
+    <!-- Song levels -->
+    <string name="rwx_level_song_obsession_title">Tienes una obsesión</string>
+    <string name="rwx_level_song_obsession_desc">Esta canción fue la banda sonora de tu año: una obsesión de la que no pudiste despegarte.</string>
+    <string name="rwx_level_song_anthem_title">Es tu himno</string>
+    <string name="rwx_level_song_anthem_desc">Ya no es solo una canción: es tu himno, el que marcó tu verano, tu invierno y tu vida.</string>
+    <string name="rwx_level_song_soundtrack_title">Es tu banda sonora</string>
+    <string name="rwx_level_song_soundtrack_desc">Esta canción es la banda sonora de tu vida, el ritmo que acompaña tus días.</string>
+    <string name="rwx_level_song_eternal_flame_title">Una llama eterna</string>
+    <string name="rwx_level_song_eternal_flame_desc">Tú y esta canción son uno solo: una llama eterna que arde en tu corazón musical.</string>
+
+    <!-- Album levels -->
+    <string name="rwx_level_album_deep_dive_title">Te sumergiste a fondo</string>
+    <string name="rwx_level_album_deep_dive_desc">No te quedaste en los sencillos: te sumergiste en este álbum nota por nota.</string>
+    <string name="rwx_level_album_on_repeat_title">En bucle</string>
+    <string name="rwx_level_album_on_repeat_desc">Este álbum estuvo en bucle durante semanas: te sabes cada letra, cada pausa, cada golpe.</string>
+    <string name="rwx_level_album_resident_title">Vives en este álbum</string>
+    <string name="rwx_level_album_resident_desc">No solo lo escuchaste: viviste en él. Ya no eres un oyente, eres un residente.</string>
+    <string name="rwx_level_album_sanctuary_title">Tu santuario</string>
+    <string name="rwx_level_album_sanctuary_desc">Este álbum es más que música: es tu santuario, el lugar al que vuelves a buscar calma.</string>
+
+    <!-- Playlist levels -->
+    <string name="rwx_level_playlist_curator_title">Eres curador</string>
+    <string name="rwx_level_playlist_curator_desc">No solo escuchas: curas. Armaste la banda sonora perfecta para cada momento.</string>
+    <string name="rwx_level_playlist_mastermind_title">Mente maestra</string>
+    <string name="rwx_level_playlist_mastermind_desc">Tu playlist es una obra de arte. Quizás deberías pensar en una carrera como DJ.</string>
+    <string name="rwx_level_playlist_phenomenon_title">Un fenómeno</string>
+    <string name="rwx_level_playlist_phenomenon_desc">Esta playlist es más que una lista de canciones: es un fenómeno en tu mundo.</string>
+    <string name="rwx_level_playlist_opus_title">Tu obra maestra</string>
+    <string name="rwx_level_playlist_opus_desc">No hiciste solo una playlist: compusiste tu obra maestra, tu legado.</string>
+
+    <!-- Artist levels -->
+    <string name="rwx_level_artist_new_favorite_title">Tu nuevo favorito</string>
+    <string name="rwx_level_artist_new_favorite_desc">Descubriste a un nuevo favorito y no pudiste parar: el comienzo de una gran historia musical.</string>
+    <string name="rwx_level_artist_a_list_fan_title">Fan de primera</string>
+    <string name="rwx_level_artist_a_list_fan_desc">Este artista entró en tu lista de honor: su música es una presencia constante en tu rutina.</string>
+    <string name="rwx_level_artist_archivist_title">El archivista</string>
+    <string name="rwx_level_artist_archivist_desc">No te quedaste con los éxitos: exploraste cada rincón de su discografía como un verdadero experto.</string>
+    <string name="rwx_level_artist_devotee_title">Devoción total</string>
+    <string name="rwx_level_artist_devotee_desc">Su música es más que sonido: es parte de ti, un vínculo profundo e inquebrantable.</string>
+
+    <!-- Annual listener levels -->
+    <string name="rwx_level_annual_whisper_title">Susurro sónico</string>
+    <string name="rwx_level_annual_whisper_desc">La música apenas te roza: una probada de un mundo mucho más grande. Tu viaje apenas comienza.</string>
+    <string name="rwx_level_annual_explorer_title">Explorador del sonido</string>
+    <string name="rwx_level_annual_explorer_desc">Empiezas a explorar: descubres sonidos nuevos y armas tus primeras bandas sonoras. La curiosidad es tu guía.</string>
+    <string name="rwx_level_annual_wanderer_title">Viajero diario</string>
+    <string name="rwx_level_annual_wanderer_desc">La música es tu compañera de cada día: cada jornada tiene su playlist y cada canción, un destino.</string>
+    <string name="rwx_level_annual_navigator_title">Navegante del alma</string>
+    <string name="rwx_level_annual_navigator_desc">No solo escuchas música: la vives. Las notas guían tus emociones y recuerdos más profundos.</string>
+    <string name="rwx_level_annual_oracle_title">Oráculo sónico</string>
+    <string name="rwx_level_annual_oracle_desc">Eres un faro en el mundo de la música. Escuchar es tu ritual, una conexión profunda y constante con el sonido.</string>
+    <string name="rwx_level_annual_legend_title">La leyenda</string>
+    <string name="rwx_level_annual_legend_desc">Ya no eres solo un oyente: eres parte del universo sonoro. Tu nombre se susurra entre las notas.</string>
+</resources>

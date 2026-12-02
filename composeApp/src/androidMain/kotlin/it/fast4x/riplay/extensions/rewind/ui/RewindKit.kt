@@ -804,10 +804,22 @@ fun SlideFrame(
  * Records what the modifier draws into [layer] so it can be shared as an image. Only turn it on
  * for the page that is on screen: recording costs a second draw of the whole page.
  */
-fun Modifier.recordTo(layer: GraphicsLayer, enabled: Boolean = true): Modifier =
-    if (!enabled) this else drawWithContent {
+fun Modifier.recordTo(
+    layer: GraphicsLayer,
+    enabled: Boolean = true,
+    matte: Color = Color.Unspecified,
+): Modifier =
+    if (!enabled) this else if (matte == Color.Unspecified) drawWithContent {
         layer.record { this@drawWithContent.drawContent() }
         drawLayer(layer)
+    } else drawWithContent {
+        // The matte only goes into the shared image (no transparent corners there);
+        // on screen the content sits directly on the slide background.
+        layer.record {
+            drawRect(matte)
+            this@drawWithContent.drawContent()
+        }
+        drawContent()
     }
 
 /** Turns a recorded layer into a bitmap ready for [it.fast4x.riplay.extensions.visualbitmap.shareImage]. */

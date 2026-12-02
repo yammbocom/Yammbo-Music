@@ -64,10 +64,11 @@ fun IntermediateSlide(slide: RewindSlide.Intermediate, isPageActive: Boolean = f
         androidx.compose.material3.Text(
             text = number,
             style = TextStyle(
-                fontFamily = RewindFonts.mono,
+                // Geist, not Geist Mono: the mono face has a slashed zero ("Ø1").
+                fontFamily = RewindFonts.geist,
                 fontWeight = FontWeight.Medium,
                 fontSize = 190.sp,
-                letterSpacing = (-8).sp,
+                letterSpacing = (-10).sp,
                 color = Color.White.copy(alpha = 0.35f),
                 drawStyle = Stroke(width = 3f),
             ),
