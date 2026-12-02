@@ -17,6 +17,9 @@ data class SongMostListened(
 data class AlbumMostListened(
     @Embedded val album: Album,
     val minutes: Long,
+    // Used when the album itself has no cover / authors (local albums of downloaded songs).
+    val fallbackThumbnailUrl: String? = null,
+    val fallbackArtists: String? = null,
 )
 
 @Immutable
@@ -24,12 +27,16 @@ data class PlaylistMostListened(
     @Embedded val playlist: Playlist,
     val minutes: Long,
     val songs: Int,
+    // Cover of one of the playlist's songs (playlists have no picture of their own).
+    val coverUrl: String? = null,
 )
 
 @Immutable
 data class ArtistMostListened(
     @Embedded val artist: Artist,
     val minutes: Long,
+    // Cover of a song by this artist, for artists without a picture.
+    val fallbackThumbnailUrl: String? = null,
 )
 
 @Immutable

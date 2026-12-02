@@ -17,6 +17,7 @@ data class RewindUiState(
 
 
     val totals: TotalsData? = null,
+    val yearMinutes: Long = 0,
     val year: Int? = null
 )
 
@@ -25,7 +26,6 @@ data class AchievementData(
     val subtitle: String?,
     val thumbnailUrl: String?,
     val minutes: Long,
-    val levelEnum: Any,
     val songPreview: Song?
 )
 

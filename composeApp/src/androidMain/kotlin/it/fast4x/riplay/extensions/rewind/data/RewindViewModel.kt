@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import it.fast4x.riplay.data.Database
 import it.fast4x.riplay.extensions.rewind.utils.getRewindYear
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -56,7 +57,8 @@ class RewindViewModel(y: Int? = null): ViewModel(), ViewModelProvider.Factory  {
                 Database.songsListenedCountByYear(year),
                 Database.albumsListenedCountByYear(year),
                 Database.artistsListenedCountByYear(year),
-                Database.playlistsListenedCountByYear(year)
+                Database.playlistsListenedCountByYear(year),
+                Database.minutesListenedByYear(year)
             ) { results ->
 
                 @Suppress("UNCHECKED_CAST")
@@ -64,54 +66,49 @@ class RewindViewModel(y: Int? = null): ViewModel(), ViewModelProvider.Factory  {
                 val topSong = songs.firstOrNull()
                 val favSong = topSong?.let {
                     AchievementData(
-                        title = it.song?.title,
-                        subtitle = it.song?.artistsText,
-                        thumbnailUrl = it.song?.thumbnailUrl,
+                        title = it.song.title,
+                        subtitle = it.song.artistsText,
+                        thumbnailUrl = it.song.thumbnailUrl,
                         minutes = it.minutes,
-                        levelEnum = calculateSongLevel(it.minutes),
                         songPreview = it.song
                     )
                 }
 
                 @Suppress("UNCHECKED_CAST")
                 val albums = results[1] as List<AlbumMostListened?>
-                val topAlbum = albums.firstOrNull()
-                val favAlbum = topAlbum?.let {
+                val favAlbum = albums.firstOrNull()?.let {
                     AchievementData(
-                        title = it.album?.title,
-                        subtitle = it.album?.authorsText,
-                        thumbnailUrl = it.album?.thumbnailUrl,
+                        title = it.album.title,
+                        subtitle = it.album.authorsText ?: it.fallbackArtists,
+                        thumbnailUrl = it.coverUrl(),
                         minutes = it.minutes,
-                        levelEnum = calculateAlbumLevel(it.minutes),
-                        songPreview = null
+                        songPreview = Database.rewindSongOfAlbum(year, it.album.id)
                     )
                 }
 
                 @Suppress("UNCHECKED_CAST")
                 val artists = results[2] as List<ArtistMostListened?>
-                val topArtist = artists.firstOrNull()
-                val favArtist = topArtist?.let {
+                val favArtist = artists.firstOrNull()?.let {
+                    val name = it.artist.name
                     AchievementData(
-                        title = it.artist?.name,
+                        title = name,
                         subtitle = null,
-                        thumbnailUrl = it.artist?.thumbnailUrl,
+                        thumbnailUrl = it.coverUrl(),
                         minutes = it.minutes,
-                        levelEnum = calculateArtistLevel(it.minutes),
-                        songPreview = null
+                        songPreview = name?.let { n -> Database.rewindSongOfArtist(year, n) }
                     )
                 }
 
                 @Suppress("UNCHECKED_CAST")
                 val playlists = results[3] as List<PlaylistMostListened?>
-                val topPlaylist = playlists.firstOrNull()
-                val favPlaylist = topPlaylist?.let {
+                val favPlaylist = playlists.firstOrNull()?.let {
+                    val preview = Database.rewindSongOfPlaylist(year, it.playlist.id)
                     AchievementData(
-                        title = it.playlist?.name,
-                        subtitle = "${it.songs} brani",
-                        thumbnailUrl = null,
+                        title = it.playlist.name,
+                        subtitle = null,
+                        thumbnailUrl = it.coverUrl ?: preview?.thumbnailUrl,
                         minutes = it.minutes,
-                        levelEnum = calculatePlaylistLevel(it.minutes),
-                        songPreview = null
+                        songPreview = preview
                     )
                 }
 
@@ -141,55 +138,15 @@ class RewindViewModel(y: Int? = null): ViewModel(), ViewModelProvider.Factory  {
                     favoriteArtist = favArtist,
                     favoritePlaylist = favPlaylist,
                     totals = totals,
+                    yearMinutes = results[8] as Long,
                     year = year
                 )
-            }.catch { e ->
-                Timber.e(e, "Errore nel caricamento Rewind")
-                _uiState.value = RewindUiState(isLoading = false, year = year) // Gestisci errore
+            }.flowOn(Dispatchers.IO).catch { e ->
+                Timber.e(e, "Rewind: could not load the data")
+                _uiState.value = RewindUiState(isLoading = false, year = year)
             }.collect { state ->
                 _uiState.value = state
             }
-        }
-    }
-
-
-    private fun calculateSongLevel(minutes: Long): SongLevel {
-        return when (minutes) {
-            in 0L..200L -> SongLevel.OBSESSION
-            in 201L..500L -> SongLevel.ANTHEM
-            in 501L..1000L -> SongLevel.SOUNDTRACK
-            in 1001L..3000L -> SongLevel.ETERNAL_FLAME
-            else -> SongLevel.UNDEFINED
-        }
-    }
-
-    private fun calculateAlbumLevel(minutes: Long): AlbumLevel {
-        return when (minutes) {
-            in 0L..1000L -> AlbumLevel.DEEP_DIVE
-            in 1001L..2500L -> AlbumLevel.ON_REPEAT
-            in 2501L..5000L -> AlbumLevel.RESIDENT
-            in 5001L..8000L -> AlbumLevel.SANCTUARY
-            else -> AlbumLevel.UNDEFINED
-        }
-    }
-
-    private fun calculateArtistLevel(minutes: Long): ArtistLevel {
-        return when (minutes) {
-            in 0L..2000L -> ArtistLevel.NEW_FAVORITE
-            in 2001L..5000L -> ArtistLevel.A_LIST_FAN
-            in 5001L..10000L -> ArtistLevel.THE_ARCHIVIST
-            in 10001L..20000L -> ArtistLevel.THE_DEVOTEE
-            else -> ArtistLevel.UNDEFINED
-        }
-    }
-
-    private fun calculatePlaylistLevel(minutes: Long): PlaylistLevel {
-        return when (minutes) {
-            in 0L..500L -> PlaylistLevel.CURATOR
-            in 501L..1500L -> PlaylistLevel.MASTERMIND
-            in 1501L..3000L -> PlaylistLevel.PHENOMENON
-            in 3001L..5000L -> PlaylistLevel.OPUS
-            else -> PlaylistLevel.UNDEFINED
         }
     }
 }

@@ -1,223 +1,107 @@
 package it.fast4x.riplay.extensions.rewind.slides
 
-import androidx.compose.animation.core.EaseInOutCubic
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mikepenz.hypnoticcanvas.shaderBackground
-import com.mikepenz.hypnoticcanvas.shaders.GradientFlow
-import com.mikepenz.hypnoticcanvas.shaders.MeshGradient
 import com.yambo.music.R
-import it.fast4x.riplay.extensions.rewind.data.AnimatedContent
-import it.fast4x.riplay.extensions.rewind.data.AnimationType
 import it.fast4x.riplay.extensions.rewind.data.RewindSlide
-import it.fast4x.riplay.extensions.rewind.data.slideTitleFontSize
-import it.fast4x.riplay.extensions.rewind.utils.colorsList
-import it.fast4x.riplay.extensions.visualbitmap.VisualBitmapCreator
-import it.fast4x.riplay.ui.items.SongItem
-import it.fast4x.riplay.ui.styling.Dimensions
-import it.fast4x.riplay.ui.styling.px
-import kotlinx.coroutines.delay
-import kotlin.random.Random
+import it.fast4x.riplay.extensions.rewind.ui.BodyText
+import it.fast4x.riplay.extensions.rewind.ui.DisplayText
+import it.fast4x.riplay.extensions.rewind.ui.Eyebrow
+import it.fast4x.riplay.extensions.rewind.ui.RewindFonts
+import it.fast4x.riplay.extensions.rewind.ui.SlideFrame
+import it.fast4x.riplay.extensions.rewind.ui.rememberCoverColors
+import it.fast4x.riplay.extensions.rewind.ui.rewindEnter
 
-
+/** Chapter card: a huge outlined number, a two-line title whose lines rise one by one. */
 @Composable
 fun IntermediateSlide(slide: RewindSlide.Intermediate, isPageActive: Boolean = false) {
-
-        var isContentVisible by remember { mutableStateOf(false) }
-
-        LaunchedEffect(isPageActive) {
-            if (isPageActive) {
-                delay(100)
-                isContentVisible = true
-            } else {
-                isContentVisible = false
-            }
+    // Each chapter borrows the colours of a different cover.
+    val colors = rememberCoverColors(
+        listOf(slide.covers.getOrNull(slide.chapter - 1), slide.covers.getOrNull(slide.chapter))
+    )
+    val number = "%02d".format(slide.chapter)
+    val title = stringResource(
+        when (slide.chapter) {
+            1 -> R.string.rwx_ch1_title
+            2 -> R.string.rwx_ch2_title
+            3 -> R.string.rwx_ch3_title
+            else -> R.string.rwx_ch4_title
         }
+    )
+    val subtitle = stringResource(
+        when (slide.chapter) {
+            1 -> R.string.rwx_ch1_sub
+            2 -> R.string.rwx_ch2_sub
+            3 -> R.string.rwx_ch3_sub
+            else -> R.string.rwx_ch4_sub
+        }
+    )
 
-        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-        val scale by infiniteTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(800, easing = EaseInOutCubic),
-                repeatMode = RepeatMode.Reverse
-            ), label = "scale"
-        )
+    // Two lines: the words are split in half so the title always reads as a stack.
+    val words = title.split(" ")
+    val firstLineCount = if (words.size <= 2) 1 else (words.size + 1) / 2
+    val lines = listOf(
+        words.take(firstLineCount).joinToString(" "),
+        words.drop(firstLineCount).joinToString(" "),
+    ).filter { it.isNotBlank() }
 
-        Box(
+    SlideFrame(year = slide.year, colors = colors, seed = 10 + slide.chapter) {
+        androidx.compose.material3.Text(
+            text = number,
+            style = TextStyle(
+                fontFamily = RewindFonts.mono,
+                fontWeight = FontWeight.Medium,
+                fontSize = 190.sp,
+                letterSpacing = (-8).sp,
+                color = Color.White.copy(alpha = 0.35f),
+                drawStyle = Stroke(width = 3f),
+            ),
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier
-                .fillMaxSize()
-                .shaderBackground(
-                    MeshGradient(
-                        (colorsList()[Random.nextInt(0, colorsList().size - 1)]).toTypedArray()
-                    )
-                ),
-            contentAlignment = Alignment.Center
+                .align(Alignment.TopStart)
+                .offset(x = (-8).dp, y = 8.dp)
+                .rewindEnter(isPageActive, 0),
+        )
+        Column(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Bottom,
         ) {
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-
-                AnimatedContent(
-                    isVisible = isContentVisible,
-                    delay = 500,
-                    animationType = AnimationType.SPRING_SCALE_IN
-                ) {
-                    Text(
-                        text = slide.title,
-                        color = Color.White,
-                        fontSize = slideTitleFontSize,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                AnimatedContent(
-                    isVisible = isContentVisible,
-                    delay = 500,
-                    animationType = AnimationType.SLIDE_FROM_UP
-                ) {
-                    Text(
-                        text = slide.message,
-                        color = Color.White,
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 12.sp,
-                            maxFontSize = 40.sp,
-                        )
-                    )
-                }
-
-                AnimatedContent(
-                    isVisible = isContentVisible,
-                    delay = 500,
-                    animationType = AnimationType.SLIDE_FROM_UP
-                ) {
-                    Text(
-                        text = slide.subMessage,
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 12.sp,
-                            maxFontSize = 30.sp,
-                        )
-                    )
-                }
-
-                AnimatedContent(
-                    isVisible = isContentVisible,
-                    delay = 500,
-                    animationType = AnimationType.SLIDE_FROM_UP
-                ) {
-                    Text(
-                        text = slide.message1,
-                        color = Color.White,
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 12.sp,
-                            maxFontSize = 40.sp,
-                        )
-                    )
-                }
-
-                AnimatedContent(
-                    isVisible = isContentVisible,
-                    delay = 500,
-                    animationType = AnimationType.SLIDE_FROM_UP
-                ) {
-                    Text(
-                        text = slide.subMessage1,
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 12.sp,
-                            maxFontSize = 30.sp,
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(46.dp))
-
-                AnimatedContent(isVisible = isContentVisible, delay = 1500) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = stringResource(R.string.rw_swipe_to_continue),
-                            color = Color.White.copy(alpha = 0.7f),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Icon(
-                            painter = painterResource(id = R.drawable.chevron_forward),
-                            contentDescription = "Swipe",
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .scale(scale)
-                        )
-                    }
-                }
-
+            Eyebrow(
+                text = stringResource(R.string.rwx_chapter, number),
+                modifier = Modifier.rewindEnter(isPageActive, 1),
+            )
+            Spacer(Modifier.height(14.dp))
+            lines.forEachIndexed { i, line ->
+                DisplayText(
+                    text = line,
+                    size = 52.sp,
+                    lineHeight = 54.sp,
+                    modifier = Modifier.rewindEnter(isPageActive, 2 + i),
+                )
             }
+            Spacer(Modifier.height(18.dp))
+            BodyText(
+                text = subtitle,
+                size = 18.sp,
+                modifier = Modifier.rewindEnter(isPageActive, 2 + lines.size),
+            )
+            Box(Modifier.height(16.dp))
         }
-
+    }
 }

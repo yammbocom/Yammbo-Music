@@ -2840,18 +2840,29 @@ interface Database {
     @RewriteQueriesToDropUnusedColumns
     fun songMostListenedByYear(year: Int, limit: Int = 1): Flow<List<SongMostListened?>>
 
+    // A downloaded song is a local copy (Song.mediaId = the YouTube id): count it under the online
+    // song's album when one exists. Albums named like the download folder (or blank) are noise.
     @Transaction
-    @Query("SELECT Album.*, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Album " +
-            "INNER JOIN SongAlbumMap ON Album.id = SongAlbumMap.albumId " +
-            "INNER JOIN Song ON Song.id = SongAlbumMap.songId " +
-            "INNER JOIN Event ON Event.songId = Song.id " +
+    @Query("SELECT Album.*, ((SUM(Event.playTime) / 60) / 1000) as minutes, " +
+            "(SELECT S2.thumbnailUrl FROM Song S2 INNER JOIN SongAlbumMap M2 ON M2.songId = S2.id " +
+            "WHERE M2.albumId = Album.id AND S2.thumbnailUrl IS NOT NULL LIMIT 1) AS fallbackThumbnailUrl, " +
+            "(SELECT S3.artistsText FROM Song S3 INNER JOIN SongAlbumMap M3 ON M3.songId = S3.id " +
+            "WHERE M3.albumId = Album.id AND S3.artistsText IS NOT NULL LIMIT 1) AS fallbackArtists " +
+            "FROM Event " +
+            "INNER JOIN Song ON Song.id = Event.songId " +
+            "INNER JOIN SongAlbumMap ON SongAlbumMap.songId = CASE WHEN Song.mediaId IS NOT NULL AND " +
+            "EXISTS (SELECT 1 FROM SongAlbumMap m WHERE m.songId = Song.mediaId) THEN Song.mediaId ELSE Song.id END " +
+            "INNER JOIN Album ON Album.id = SongAlbumMap.albumId " +
             "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
+            "AND Album.title IS NOT NULL AND TRIM(Album.title) <> '' AND Album.title <> 'Yammbo Music' " +
             "GROUP BY Album.id ORDER BY SUM(Event.playTime) DESC LIMIT :limit")
     @RewriteQueriesToDropUnusedColumns
     fun albumMostListenedByYear(year: Int, limit: Int = 1): Flow<List<AlbumMostListened?>>
 
     @Transaction
-    @Query("SELECT Playlist.*, ((SUM(Event.playTime) / 60) / 1000) as minutes, COUNT(DISTINCT SongPlaylistMap.songId) AS songs FROM Playlist " +
+    @Query("SELECT Playlist.*, ((SUM(Event.playTime) / 60) / 1000) as minutes, COUNT(DISTINCT SongPlaylistMap.songId) AS songs, " +
+            "(SELECT S2.thumbnailUrl FROM Song S2 INNER JOIN SongPlaylistMap P2 ON P2.songId = S2.id " +
+            "WHERE P2.playlistId = Playlist.id AND S2.thumbnailUrl IS NOT NULL LIMIT 1) AS coverUrl FROM Playlist " +
             "INNER JOIN SongPlaylistMap ON Playlist.id = SongPlaylistMap.playlistId " +
             "INNER JOIN Song ON Song.id = SongPlaylistMap.songId " +
             "INNER JOIN Event ON Event.songId = Song.id " +
@@ -2860,12 +2871,18 @@ interface Database {
     @RewriteQueriesToDropUnusedColumns
     fun playlistMostListenedByYear(year: Int, limit: Int = 1): Flow<List<PlaylistMostListened?>>
 
+    // Songs store their artists as one text ("A, B"), so the artist matches when its name is inside
+    // that text. Local ("local:") artists duplicate online ones: one row per lower-cased name, taking
+    // the row that has a picture (SQLite takes bare columns from the MAX row).
     @Transaction
-    @Query("SELECT Artist.*, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Artist " +
-            "INNER JOIN Song ON Artist.name LIKE '%' || Song.artistsText || '%'  " +
-            "INNER JOIN Event ON Event.songId = Song.id " +
+    @Query("SELECT Artist.*, ((SUM(Event.playTime) / 60) / 1000) as minutes, " +
+            "(SELECT S2.thumbnailUrl FROM Song S2 WHERE S2.thumbnailUrl IS NOT NULL AND LENGTH(Artist.name) > 1 " +
+            "AND S2.artistsText LIKE '%' || Artist.name || '%' LIMIT 1) AS fallbackThumbnailUrl, " +
+            "MAX(CASE WHEN Artist.thumbnailUrl IS NULL THEN 0 ELSE 1 END) AS hasPicture FROM Event " +
+            "INNER JOIN Song ON Song.id = Event.songId " +
+            "INNER JOIN Artist ON LENGTH(Artist.name) > 1 AND Song.artistsText LIKE '%' || Artist.name || '%' " +
             "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
-            "GROUP BY Artist.id ORDER BY SUM(Event.playTime) DESC LIMIT :limit")
+            "GROUP BY LOWER(Artist.name) ORDER BY SUM(Event.playTime) DESC LIMIT :limit")
     @RewriteQueriesToDropUnusedColumns
     fun artistMostListenedByYear(year: Int, limit: Int = 1): Flow<List<ArtistMostListened?>>
 
@@ -2877,18 +2894,20 @@ interface Database {
     fun songsListenedCountByYear(year: Int): Flow<SongsListenedCount>
 
     @Transaction
-    @Query("SELECT COUNT(DISTINCT Album.id) as albums, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Album " +
-            "INNER JOIN SongAlbumMap ON Album.id = SongAlbumMap.albumId " +
-            "INNER JOIN Song ON Song.id = SongAlbumMap.songId " +
-            "INNER JOIN Event ON Event.songId = Song.id " +
-            "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year ")
+    @Query("SELECT COUNT(DISTINCT Album.id) as albums, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Event " +
+            "INNER JOIN Song ON Song.id = Event.songId " +
+            "INNER JOIN SongAlbumMap ON SongAlbumMap.songId = CASE WHEN Song.mediaId IS NOT NULL AND " +
+            "EXISTS (SELECT 1 FROM SongAlbumMap m WHERE m.songId = Song.mediaId) THEN Song.mediaId ELSE Song.id END " +
+            "INNER JOIN Album ON Album.id = SongAlbumMap.albumId " +
+            "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
+            "AND Album.title IS NOT NULL AND TRIM(Album.title) <> '' AND Album.title <> 'Yammbo Music'")
     @RewriteQueriesToDropUnusedColumns
     fun albumsListenedCountByYear(year: Int): Flow<AlbumsListenedCount?>
 
     @Transaction
-    @Query("SELECT COUNT(DISTINCT Artist.id) as artists, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Artist " +
-            "INNER JOIN Song ON Artist.name LIKE '%' || Song.artistsText || '%'  " +
-            "INNER JOIN Event ON Event.songId = Song.id " +
+    @Query("SELECT COUNT(DISTINCT LOWER(Artist.name)) as artists, ((SUM(Event.playTime) / 60) / 1000) as minutes FROM Event " +
+            "INNER JOIN Song ON Song.id = Event.songId " +
+            "INNER JOIN Artist ON LENGTH(Artist.name) > 1 AND Song.artistsText LIKE '%' || Artist.name || '%' " +
             "WHERE CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year ")
     @RewriteQueriesToDropUnusedColumns
     fun artistsListenedCountByYear(year: Int): Flow<ArtistsListenedCount?>
@@ -2906,6 +2925,28 @@ interface Database {
     @Query("SELECT DISTINCT CAST(strftime('%Y',timestamp / 1000,'unixepoch') as INTEGER) as year FROM Event " +
             "WHERE playTime IS NOT NULL ORDER BY timestamp DESC LIMIT :limit")
     fun rewindYears(limit: Int = 5): Flow<List<Int>>
+
+    // Most played song of the year inside an album / by an artist / inside a playlist (Rewind previews).
+    @Query("SELECT Song.* FROM Event INNER JOIN Song ON Song.id = Event.songId " +
+            "INNER JOIN SongAlbumMap ON SongAlbumMap.songId = CASE WHEN Song.mediaId IS NOT NULL AND " +
+            "EXISTS (SELECT 1 FROM SongAlbumMap m WHERE m.songId = Song.mediaId) THEN Song.mediaId ELSE Song.id END " +
+            "WHERE SongAlbumMap.albumId = :albumId " +
+            "AND CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
+            "GROUP BY Song.id ORDER BY SUM(Event.playTime) DESC LIMIT 1")
+    fun rewindSongOfAlbum(year: Int, albumId: String): Song?
+
+    @Query("SELECT Song.* FROM Event INNER JOIN Song ON Song.id = Event.songId " +
+            "WHERE LENGTH(:artistName) > 1 AND Song.artistsText LIKE '%' || :artistName || '%' " +
+            "AND CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
+            "GROUP BY Song.id ORDER BY SUM(Event.playTime) DESC LIMIT 1")
+    fun rewindSongOfArtist(year: Int, artistName: String): Song?
+
+    @Query("SELECT Song.* FROM Event INNER JOIN Song ON Song.id = Event.songId " +
+            "INNER JOIN SongPlaylistMap ON SongPlaylistMap.songId = Song.id " +
+            "WHERE SongPlaylistMap.playlistId = :playlistId " +
+            "AND CAST(strftime('%Y',Event.timestamp / 1000,'unixepoch') as INTEGER) = :year " +
+            "GROUP BY Song.id ORDER BY SUM(Event.playTime) DESC LIMIT 1")
+    fun rewindSongOfPlaylist(year: Int, playlistId: Long): Song?
 
 
     //*************

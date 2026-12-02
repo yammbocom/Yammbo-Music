@@ -324,7 +324,7 @@ fun AppNavigation(
                 ) { navBackStackEntry ->
                     val year = navBackStackEntry.arguments?.getString("year") ?: ""
                     modalBottomSheetPage {
-                        RewindScreen(year.toIntOrNull())
+                        RewindScreen(year.toIntOrNull(), onClose = { navController.popBackStack() })
                     }
                 }
 

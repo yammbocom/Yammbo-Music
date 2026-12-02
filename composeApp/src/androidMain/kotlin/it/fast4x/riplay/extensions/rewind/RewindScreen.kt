@@ -1,57 +1,69 @@
 package it.fast4x.riplay.extensions.rewind
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.mikepenz.hypnoticcanvas.shaderBackground
 import com.yambo.music.R
-import it.fast4x.riplay.enums.NavRoutes
+import it.fast4x.riplay.LocalPlayerServiceBinder
+import it.fast4x.riplay.data.models.Song
 import it.fast4x.riplay.extensions.rewind.data.RewindSlide
 import it.fast4x.riplay.extensions.rewind.data.RewindViewModel
 import it.fast4x.riplay.extensions.rewind.data.RewindViewModelFactory
-import it.fast4x.riplay.extensions.rewind.data.SequentialAnimationContainer
-import it.fast4x.riplay.extensions.rewind.data.getRewindSlides
+import it.fast4x.riplay.extensions.rewind.data.buildRewindSlides
+import it.fast4x.riplay.extensions.rewind.data.previewSong
 import it.fast4x.riplay.extensions.rewind.slides.AlbumAchievementSlide
 import it.fast4x.riplay.extensions.rewind.slides.AnnualListenerSlide
 import it.fast4x.riplay.extensions.rewind.slides.ArtistAchievementSlide
+import it.fast4x.riplay.extensions.rewind.slides.CountSlide
 import it.fast4x.riplay.extensions.rewind.slides.IntermediateSlide
 import it.fast4x.riplay.extensions.rewind.slides.IntroSlide
 import it.fast4x.riplay.extensions.rewind.slides.OutroSlideComposable
@@ -61,46 +73,49 @@ import it.fast4x.riplay.extensions.rewind.slides.TopAlbumsSlide
 import it.fast4x.riplay.extensions.rewind.slides.TopArtistsSlide
 import it.fast4x.riplay.extensions.rewind.slides.TopPlaylistsSlide
 import it.fast4x.riplay.extensions.rewind.slides.TopSongsSlide
-import it.fast4x.riplay.extensions.rewind.utils.getRewindYears
-import it.fast4x.riplay.extensions.rewind.utils.shadersList
-import it.fast4x.riplay.extensions.visualbitmap.VisualBitmapCreator
+import it.fast4x.riplay.extensions.rewind.ui.LocalRewindActions
+import it.fast4x.riplay.extensions.rewind.ui.LocalRewindInsets
+import it.fast4x.riplay.extensions.rewind.ui.MonoText
+import it.fast4x.riplay.extensions.rewind.ui.RewindActions
+import it.fast4x.riplay.extensions.rewind.ui.RewindInsets
+import it.fast4x.riplay.extensions.rewind.ui.WhitePill
+import it.fast4x.riplay.extensions.rewind.ui.recordTo
+import it.fast4x.riplay.extensions.rewind.ui.toShareBitmap
+import it.fast4x.riplay.extensions.rewind.utils.rewindPauseMedia
+import it.fast4x.riplay.extensions.rewind.utils.rewindPlayMedia
+import it.fast4x.riplay.extensions.visualbitmap.shareImage
 import it.fast4x.riplay.ui.components.themed.LoaderScreen
 import it.fast4x.riplay.ui.components.themed.LoadingErrorScreen
-import it.fast4x.riplay.ui.components.themed.Title
-import it.fast4x.riplay.ui.items.RewindItem
-import it.fast4x.riplay.utils.colorPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Calendar
-import kotlin.random.Random
-
 
 @Composable
-fun DynamicRewindSlide(slide: RewindSlide, isPageActive: Boolean) {
-    SequentialAnimationContainer(year = slide.year) {
-        //VisualBitmapCreator(modifier = Modifier.fillMaxSize()) {
-            when (slide) {
-                is RewindSlide.IntroSlide -> IntroSlide(slide, isPageActive)
-                is RewindSlide.TopSongs -> TopSongsSlide(slide, isPageActive)
-                is RewindSlide.TopAlbums -> TopAlbumsSlide(slide, isPageActive)
-                is RewindSlide.TopArtists -> TopArtistsSlide(slide, isPageActive)
-                is RewindSlide.TopPlaylists -> TopPlaylistsSlide(slide, isPageActive)
-                is RewindSlide.SongAchievement -> SongAchievementSlide(slide, isPageActive)
-                is RewindSlide.AlbumAchievement -> AlbumAchievementSlide(slide, isPageActive)
-                is RewindSlide.PlaylistAchievement -> PlaylistAchievementSlide(slide, isPageActive)
-                is RewindSlide.ArtistAchievement -> ArtistAchievementSlide(slide, isPageActive)
-                is RewindSlide.OutroSlide -> OutroSlideComposable(slide, isPageActive)
-                is RewindSlide.Intermediate -> IntermediateSlide(slide, isPageActive)
-                is RewindSlide.AnnualListener -> AnnualListenerSlide(slide, isPageActive)
-            }
-        //}
+private fun RewindSlideContent(slide: RewindSlide, isPageActive: Boolean) {
+    when (slide) {
+        is RewindSlide.IntroSlide -> IntroSlide(slide, isPageActive)
+        is RewindSlide.Intermediate -> IntermediateSlide(slide, isPageActive)
+        is RewindSlide.Count -> CountSlide(slide, isPageActive)
+        is RewindSlide.TopSongs -> TopSongsSlide(slide, isPageActive)
+        is RewindSlide.TopAlbums -> TopAlbumsSlide(slide, isPageActive)
+        is RewindSlide.TopArtists -> TopArtistsSlide(slide, isPageActive)
+        is RewindSlide.TopPlaylists -> TopPlaylistsSlide(slide, isPageActive)
+        is RewindSlide.SongAchievement -> SongAchievementSlide(slide, isPageActive)
+        is RewindSlide.AlbumAchievement -> AlbumAchievementSlide(slide, isPageActive)
+        is RewindSlide.PlaylistAchievement -> PlaylistAchievementSlide(slide, isPageActive)
+        is RewindSlide.ArtistAchievement -> ArtistAchievementSlide(slide, isPageActive)
+        is RewindSlide.AnnualListener -> AnnualListenerSlide(slide, isPageActive)
+        is RewindSlide.OutroSlide -> OutroSlideComposable(slide, isPageActive)
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * The Rewind story player: full screen pages with an Instagram-style progress bar, tap to move,
+ * hold to pause, auto-advance, and a share button that captures only the current page.
+ */
 @Composable
-fun RewindScreen(year: Int? = null) {
+fun RewindScreen(year: Int? = null, onClose: (() -> Unit)? = null) {
 
     var retry by remember { mutableStateOf(0) }
     var timedOut by remember { mutableStateOf(false) }
@@ -121,174 +136,277 @@ fun RewindScreen(year: Int? = null) {
         } == null
     }
 
-    // todo export rewind to pdf
+    val closeAction: () -> Unit = onClose ?: run {
+        val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        ({ dispatcher?.onBackPressed() })
+    }
 
-    val pages = getRewindSlides(state)
-
-    val pagerState = rememberPagerState(pageCount = { pages.size })
-
-    var autoSwipe by remember { mutableStateOf(false) }
-    val autoSwipeDelay by remember { mutableLongStateOf(5000L) }
-
-    if (!state.isLoading)
-        Box(modifier = Modifier.fillMaxSize()) {
-
-            HorizontalPager(
-                userScrollEnabled = !autoSwipe,
-                state = pagerState,
-                modifier = Modifier.fillMaxSize()
-            ) { pageIndex ->
-                val isPageActive = pagerState.currentPage == pageIndex
-                VisualBitmapCreator(modifier = Modifier.fillMaxSize()) {
-                    DynamicRewindSlide(
-                        slide = pages[pageIndex],
-                        isPageActive = isPageActive
-                    )
-                }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        when {
+            !state.isLoading -> {
+                val slides = remember(state) { buildRewindSlides(state) }
+                RewindPlayer(slides = slides, year = state.year ?: 0, onClose = closeAction)
             }
+            timedOut -> LoadingErrorScreen(onRetry = { retry++ })
+            else -> LoaderScreen()
+        }
+    }
+}
 
+@Composable
+private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val binder = LocalPlayerServiceBinder.current
+    val pagerState = rememberPagerState(pageCount = { slides.size })
+    val lastIndex = slides.lastIndex
 
-            LaunchedEffect(Unit, autoSwipe) {
-                if (!autoSwipe) return@LaunchedEffect
-                for (i in pagerState.currentPage until pagerState.pageCount) {
-                    pagerState.animateScrollToPage(i)
-                    delay(autoSwipeDelay)
-                    if (i==pagerState.pageCount-1) {
-                        pagerState.animateScrollToPage(0)
-                        autoSwipe = false
+    var userPaused by remember { mutableStateOf(false) }
+    var holding by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    val running by rememberUpdatedState(!userPaused && !holding && !sharing)
+    val progress = remember { mutableFloatStateOf(0f) }
+
+    // The share sheet is another activity: the story stays paused until we are back.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) sharing = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Previews: only pause what Rewind itself started.
+    var startedPlayback by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { if (startedPlayback) rewindPauseMedia(binder) }
+    }
+    val playSong: (Song) -> Unit = { song ->
+        rewindPlayMedia(song, binder)
+        startedPlayback = true
+    }
+
+    val currentPage = pagerState.currentPage
+    LaunchedEffect(currentPage) {
+        val preview = slides.getOrNull(currentPage)?.previewSong()
+        if (preview != null) {
+            delay(500)
+            playSong(preview)
+        } else if (startedPlayback) {
+            rewindPauseMedia(binder)
+            startedPlayback = false
+        }
+    }
+
+    // Auto-advance. Driven by frame times (not by animations), so it keeps working when the
+    // system animation scale is 0.
+    LaunchedEffect(currentPage) {
+        progress.floatValue = 0f
+        val duration = slides.getOrNull(currentPage)?.durationMs ?: 0L
+        if (duration <= 0L) return@LaunchedEffect
+        var elapsed = 0L
+        var last = androidx.compose.runtime.withFrameNanos { it }
+        while (elapsed < duration) {
+            val now = androidx.compose.runtime.withFrameNanos { it }
+            val dt = (now - last) / 1_000_000L
+            last = now
+            if (running && !pagerState.isScrollInProgress) elapsed += dt
+            progress.floatValue = (elapsed.toFloat() / duration).coerceIn(0f, 1f)
+        }
+        if (currentPage < lastIndex) pagerState.animateScrollToPage(currentPage + 1)
+    }
+
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val insets = RewindInsets(top = maxOf(statusTop, 12.dp), bottom = maxOf(navBottom, 8.dp))
+
+    val layers = slides.map { rememberGraphicsLayer() }
+
+    val actions = remember(layers) {
+        RewindActions(
+            share = { layer ->
+                sharing = true
+                scope.launch {
+                    val bitmap = layer.toShareBitmap()
+                    if (bitmap != null) shareImage(context, bitmap) else sharing = false
+                }
+            },
+            restart = { scope.launch { pagerState.animateScrollToPage(0) } },
+            playSong = playSong,
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalRewindInsets provides insets,
+        LocalRewindActions provides actions,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(slides.size) {
+                        detectTapGestures(
+                            onPress = {
+                                holding = true
+                                try { tryAwaitRelease() } finally { holding = false }
+                            },
+                            onTap = { offset ->
+                                val target = if (offset.x < size.width * 0.3f) pagerState.currentPage - 1
+                                else pagerState.currentPage + 1
+                                if (target in 0..lastIndex) {
+                                    scope.launch { pagerState.animateScrollToPage(target) }
+                                }
+                            },
+                        )
+                    }
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize(),
+                ) { pageIndex ->
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                // Outgoing page recedes (scale + dim); the incoming one just slides in.
+                                val offset = (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
+                                if (offset > 0f) {
+                                    val o = offset.coerceIn(0f, 1f)
+                                    val s = 1f - 0.08f * o
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = 1f - 0.5f * o
+                                }
+                            }
+                            .recordTo(layers[pageIndex])
+                    ) {
+                        RewindSlideContent(
+                            slide = slides[pageIndex],
+                            isPageActive = pagerState.currentPage == pageIndex,
+                        )
                     }
                 }
             }
 
-
-            Box(
-                modifier = Modifier
-                    .padding(end = 8.dp, bottom = 8.dp)
-                    .align(Alignment.BottomEnd)
-            ) {
-                Image(
-                    painter = painterResource(if (autoSwipe) R.drawable.pause else R.drawable.play),
-                    contentDescription = "Auto swipe",
-                    colorFilter = ColorFilter.tint(colorPalette().text),
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clickable { autoSwipe = !autoSwipe }
-                )
-            }
-    //        Row(
-    //            Modifier
-    //                .wrapContentHeight()
-    //                .fillMaxWidth()
-    //                .align(Alignment.BottomCenter)
-    //                .padding(bottom = 46.dp),
-    //            horizontalArrangement = Arrangement.Center,
-    //            verticalAlignment = Alignment.CenterVertically
-    //        ) {
-    //            Checkbox(
-    //                checked = autoSwipe,
-    //                onCheckedChange = { autoSwipe = it },
-    //                modifier = Modifier.scale(.7f),
-    //                colors = androidx.compose.material3.CheckboxDefaults.colors(
-    //                    checkedColor = colorPalette().accent,
-    //                    uncheckedColor = colorPalette().textDisabled
-    //                )
-    //            )
-    //            Text(
-    //                text = "Auto swipe",
-    //                color = colorPalette().accent.copy(alpha = 0.7f),
-    //                fontSize = 16.sp,
-    //                fontWeight = FontWeight.Medium
-    //            )
-    //        }
-
-            Row(
+            // Top chrome: progress segments, brand, pause and close.
+            Column(
                 Modifier
-                    .wrapContentHeight()
                     .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.Center
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+                    .padding(top = insets.top, start = 12.dp, end = 12.dp, bottom = 12.dp)
             ) {
-                repeat(pages.size) { iteration ->
-                    val color = if (pagerState.currentPage == iteration) Color.White else Color.White.copy(alpha = 0.5f)
-                    Box(
-                        modifier = Modifier
-                            .padding(2.dp)
-                            .clip(CircleShape)
-                            .background(color)
-                            .size(8.dp)
-                    )
+                ProgressSegments(
+                    count = slides.size,
+                    current = currentPage,
+                    currentAutoAdvances = (slides.getOrNull(currentPage)?.durationMs ?: 0L) > 0L,
+                    fraction = { progress.floatValue },
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.app_icon),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(Color.White),
+                            modifier = Modifier.size(20.dp),
+                        )
+                        MonoText(
+                            text = "${stringResource(R.string.rwx_rewind)} $year",
+                            modifier = Modifier.padding(start = 8.dp),
+                            alpha = 0.9f,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ChromeButton(
+                            icon = if (userPaused) R.drawable.play else R.drawable.pause,
+                            description = stringResource(if (userPaused) R.string.rwx_resume else R.string.rwx_pause),
+                            onClick = { userPaused = !userPaused },
+                        )
+                        ChromeButton(
+                            icon = R.drawable.close,
+                            description = stringResource(R.string.rwx_close),
+                            onClick = onClose,
+                        )
+                    }
                 }
             }
-        }
-    else if (timedOut) LoadingErrorScreen(onRetry = { retry++ })
-    else LoaderScreen()
-}
 
-
-@Composable
-fun HomepageRewind(
-    showIfEndOfYear: Boolean = false,
-    navController: NavController,
-    playlistThumbnailSizeDp: Dp,
-    endPaddingValues: PaddingValues,
-    disableScrollingText: Boolean
-) {
-    if (showIfEndOfYear && Calendar.getInstance().get(Calendar.MONTH) < 11) return
-
-    getRewindYears().let { years ->
-        if (years.isEmpty()) return@let
-
-        Title(
-            title = if (showIfEndOfYear) stringResource(R.string.rw_watch_your_rewind) else stringResource(R.string.rewinds),
-            onClick = { navController.navigate(NavRoutes.rewind.name) },
-        )
-
-        LazyRow(contentPadding = endPaddingValues) {
-            items(
-                items = years,
-                key = { it }
-            ) { year ->
-                RewindItem(
-                    name = year.toString(),
-                    showName = false,
-                    thumbnailSizeDp = playlistThumbnailSizeDp,
-                    thumbnailContent = {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .shaderBackground(
-                                    shadersList()[Random.nextInt(
-                                        0,
-                                        shadersList().size - 1
-                                    )]
-                                )
-                        ) {
-                            Text(
-                                text = year.toString(),
-                                color = colorPalette().text,
-                                fontSize = 40.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 60.sp,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-                        }
-                    },
+            // Share only the current page (the chrome is not part of the recorded layer).
+            if (currentPage != lastIndex) {
+                WhitePill(
+                    text = stringResource(R.string.rwx_share),
+                    icon = R.drawable.share_social,
+                    onClick = { actions.share(layers[currentPage]) },
                     modifier = Modifier
-                        .animateItem(
-                            fadeInSpec = null,
-                            fadeOutSpec = null
-                        )
-                        .fillMaxSize()
-                        .clickable(
-                            onClick = { navController.navigate(route = "${NavRoutes.rewind.name}/${year}") }
-                        ),
-                    disableScrollingText = disableScrollingText,
-                    alternative = true,
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = insets.bottom + 8.dp),
                 )
             }
         }
+    }
+}
 
+@Composable
+private fun ProgressSegments(
+    count: Int,
+    current: Int,
+    currentAutoAdvances: Boolean,
+    fraction: () -> Float,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        repeat(count) { index ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.3f))
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            scaleX = when {
+                                index < current -> 1f
+                                index == current -> if (currentAutoAdvances) fraction() else 1f
+                                else -> 0f
+                            }
+                        }
+                        .background(Color.White)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChromeButton(icon: Int, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(icon),
+            contentDescription = description,
+            colorFilter = ColorFilter.tint(Color.White),
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
