@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +38,6 @@ import it.fast4x.riplay.extensions.rewind.data.RewindSlide
 import it.fast4x.riplay.extensions.rewind.data.coverUrl
 import it.fast4x.riplay.extensions.rewind.ui.CoverImage
 import it.fast4x.riplay.extensions.rewind.ui.DisplayText
-import it.fast4x.riplay.extensions.rewind.ui.LocalRewindActions
 import it.fast4x.riplay.extensions.rewind.ui.MonoText
 import it.fast4x.riplay.extensions.rewind.ui.RewindFonts
 import it.fast4x.riplay.extensions.rewind.ui.SlideFrame
@@ -57,7 +55,6 @@ internal class TopRow(
     val coverUrl: String?,
     val minutes: Long,
     val round: Boolean = false,
-    val onClick: (() -> Unit)? = null,
 )
 
 /** Shared layout of the four top-N pages: title, a hero row for #1 and compact rows with bars. */
@@ -112,7 +109,6 @@ private fun HeroRow(row: TopRow, modifier: Modifier) {
         modifier
             .fillMaxWidth()
             .glassCard(20.dp)
-            .then(if (row.onClick != null) Modifier.clickable(onClick = row.onClick) else Modifier)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -178,8 +174,7 @@ private fun CompactRow(
     }
     Row(
         modifier
-            .fillMaxWidth()
-            .then(if (row.onClick != null) Modifier.clickable(onClick = row.onClick) else Modifier),
+            .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MonoText("%02d".format(rank), Modifier.width(26.dp), size = 11.sp, alpha = 0.45f)
@@ -247,15 +242,13 @@ private fun CompactRow(
 
 @Composable
 fun TopSongsSlide(slide: RewindSlide.TopSongs, isPageActive: Boolean = false) {
-    val actions = LocalRewindActions.current
+    // Rows are not clickable: a tap anywhere on a story page moves to the next one.
     val rows = slide.songs.map { item ->
         TopRow(
             title = item.song.title,
             subtitle = cleanArtists(item.song.artistsText),
             coverUrl = item.song.thumbnailUrl,
             minutes = item.minutes,
-            // Tapping a row plays that song.
-            onClick = { actions?.playSong?.invoke(item.song) },
         )
     }
     TopListSlide(slide.year, R.string.rwx_top_songs, rows, isPageActive, seed = 30)
