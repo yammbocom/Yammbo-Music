@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,11 +94,18 @@ import it.fast4x.riplay.extensions.rewind.ui.writeRewindShareFile
 import it.fast4x.riplay.ui.components.themed.LoaderScreen
 import it.fast4x.riplay.ui.components.themed.LoadingErrorScreen
 import kotlinx.coroutines.delay
+import android.os.SystemClock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Page turn speed and curve, for taps and the auto-advance alike. */
+/**
+ * How long a page needs after becoming current before it is fully drawn: the longest entrance
+ * (index 14: 120 + 14 * 80 + 520 ms) and the count-up (250 + 1500 ms), plus some margin for covers.
+ */
+private const val SHARE_SETTLE_MS = 2_000L
+
 private val PageTurn = tween<Float>(durationMillis = 650, easing = FastOutSlowInEasing)
 
 @Composable
@@ -201,6 +209,9 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
     val audioPausedNow by rememberUpdatedState(audioPaused)
 
     val currentPage = pagerState.currentPage
+    // When the current page became active: the share capture waits for its entrance to finish.
+    val pageShownAt = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(currentPage) { pageShownAt.longValue = SystemClock.uptimeMillis() }
     LaunchedEffect(currentPage) {
         val preview = slides.getOrNull(currentPage)?.previewSong()
         if (preview != null) {
@@ -248,11 +259,17 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
 
     val actions = remember(layers) {
         RewindActions(
-            share = { layer ->
+            share = share@{ layer ->
+                if (sharing) return@share
                 sharing = true
                 scope.launch {
                     var launched = false
                     try {
+                        // Tapped right after the page appeared: let the counters reach their
+                        // final value and the covers fade in, so the image matches the app.
+                        while (pagerState.isScrollInProgress) delay(50)
+                        val shownFor = SystemClock.uptimeMillis() - pageShownAt.longValue
+                        if (shownFor < SHARE_SETTLE_MS) delay(SHARE_SETTLE_MS - shownFor)
                         val bitmap = layer.toShareBitmap()
                         if (bitmap != null) {
                             // Drop the empty bands under the header and above the share button.
@@ -404,7 +421,9 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
                     onClick = { actions.share(layers[currentPage]) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = insets.bottom + 8.dp),
+                        .padding(bottom = insets.bottom + 8.dp)
+                        // Dimmed while the capture waits for the page to finish its entrance.
+                        .graphicsLayer { alpha = if (sharing) 0.55f else 1f },
                 )
             }
         }
