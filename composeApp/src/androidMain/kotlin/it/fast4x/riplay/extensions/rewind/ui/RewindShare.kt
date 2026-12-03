@@ -6,9 +6,13 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.core.graphics.ColorUtils
+import androidx.palette.graphics.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -26,7 +30,7 @@ private const val SHARE_FILE_PREFIX = "rewind_"
  * A full page is first cropped to its content (the header and the share button live outside
  * it, so that band is empty), then fitted on a blurred stretch of itself: the page edges are
  * soft aura gradients, so the stretch continues them and no side bars show. A small card (the
- * outro summary) floats with a margin over a darkened wash of its own colours.
+ * outro summary) floats with a margin over a soft glow of its most vivid colour.
  */
 fun rewindStoryPoster(src: Bitmap, cropTopPx: Int = 0, cropBottomPx: Int = 0): Bitmap {
     val isPage = src.height.toFloat() / src.width > 1.5f
@@ -40,14 +44,33 @@ fun rewindStoryPoster(src: Bitmap, cropTopPx: Int = 0, cropBottomPx: Int = 0): B
     val full = RectF(0f, 0f, POSTER_WIDTH.toFloat(), POSTER_HEIGHT.toFloat())
     canvas.drawColor(android.graphics.Color.BLACK)
 
-    // Blurred background: shrink hard, then scale back up in two bilinear steps.
     val cropped = Bitmap.createBitmap(src, region.left, region.top, region.width(), region.height())
-    val tiny = Bitmap.createScaledBitmap(cropped, if (isPage) 18 else 6, if (isPage) 32 else 10, true)
-    val small = Bitmap.createScaledBitmap(tiny, 90, 160, true)
-    canvas.drawBitmap(small, null, full, paint)
-    if (!isPage) canvas.drawColor(0x73000000)
-    tiny.recycle()
-    small.recycle()
+    if (isPage) {
+        // Blurred stretch of the page: shrink hard, then scale back up in two bilinear steps.
+        val tiny = Bitmap.createScaledBitmap(cropped, 18, 32, true)
+        val small = Bitmap.createScaledBitmap(tiny, 90, 160, true)
+        canvas.drawBitmap(small, null, full, paint)
+        tiny.recycle()
+        small.recycle()
+    } else {
+        // A card has sharp details (cover, white text) that turn into blocks when blurred this
+        // way, so it gets a clean glow in its most vivid colour instead, like the in-app aura.
+        val glow = Palette.from(cropped).generate()
+            .let { it.getVibrantColor(it.getDominantColor(android.graphics.Color.DKGRAY)) }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.shader = RadialGradient(
+            POSTER_WIDTH * 0.3f, POSTER_HEIGHT * 0.22f, POSTER_HEIGHT * 0.7f,
+            intArrayOf(ColorUtils.setAlphaComponent(glow, 150), android.graphics.Color.TRANSPARENT),
+            null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(full, fill)
+        fill.shader = RadialGradient(
+            POSTER_WIDTH * 0.8f, POSTER_HEIGHT * 0.85f, POSTER_HEIGHT * 0.55f,
+            intArrayOf(ColorUtils.setAlphaComponent(glow, 80), android.graphics.Color.TRANSPARENT),
+            null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(full, fill)
+    }
 
     val maxW = if (isPage) POSTER_WIDTH.toFloat() else POSTER_WIDTH * 0.88f
     val maxH = if (isPage) POSTER_HEIGHT.toFloat() else POSTER_HEIGHT * 0.8f
