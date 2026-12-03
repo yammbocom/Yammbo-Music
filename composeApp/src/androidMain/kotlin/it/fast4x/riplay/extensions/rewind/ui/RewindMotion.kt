@@ -55,9 +55,10 @@ fun CoverMarquee(
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val tile = min(maxHeight * 0.36f, 124.dp)
         if (tile < 56.dp) return@BoxWithConstraints
+        val fullWidth = maxWidth + bleed * 2
         Box(
             Modifier
-                .requiredWidth(maxWidth + bleed * 2)
+                .requiredWidth(fullWidth)
                 .fillMaxSize()
                 .clipToBounds(),
             contentAlignment = Alignment.Center,
@@ -76,7 +77,7 @@ fun CoverMarquee(
                 active = active,
                 // Longer than the screen, so its tilted ends never show.
                 modifier = Modifier
-                    .requiredWidth((maxWidth + bleed * 2) * 1.25f)
+                    .requiredWidth(fullWidth * 1.25f)
                     .graphicsLayer { rotationZ = 5f },
             )
         }
