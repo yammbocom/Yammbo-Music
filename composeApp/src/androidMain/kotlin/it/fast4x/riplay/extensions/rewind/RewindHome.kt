@@ -214,8 +214,9 @@ fun RewindYearCard(
                 modifier = Modifier.padding(top = 6.dp),
             )
             MonoText(
-                text = pluralText(R.plurals.rwx_songs, songCount) + " · " +
-                    stringResource(R.string.rwx_min_short, formatNumber(minutes)),
+                // Non-breaking spaces inside each figure, so a narrow card wraps only at the dot.
+                text = pluralText(R.plurals.rwx_songs, songCount).replace(' ', ' ') + " · " +
+                    stringResource(R.string.rwx_min_short, formatNumber(minutes)).replace(' ', ' '),
                 size = 11.sp,
                 alpha = 0.75f,
                 maxLines = 2,
