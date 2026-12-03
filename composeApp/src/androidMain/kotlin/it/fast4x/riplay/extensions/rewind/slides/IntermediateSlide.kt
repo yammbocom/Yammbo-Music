@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,17 +108,26 @@ fun IntermediateSlide(slide: RewindSlide.Intermediate, isPageActive: Boolean = f
                 .rewindEnter(isPageActive, 0),
         )
         Column(Modifier.fillMaxSize()) {
-            // The record overlaps the lower half of the number, which stays readable behind it.
-            Spacer(Modifier.height(130.dp))
             BoxWithConstraints(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
             ) {
+                // The record overlaps the lower half of the number, which stays readable behind
+                // it. On short screens the gap goes first, then the record shrinks or hides.
+                val topGap = if (maxHeight > 330.dp) 130.dp else 0.dp
                 // Sleeve + the vinyl sticking out of it is about 1.45 sleeves wide.
-                val sleeve = min(min(maxHeight * 0.92f, maxWidth / 1.5f), 230.dp)
-                if (sleeve >= 96.dp) ChapterRecord(cover = cover, sleeve = sleeve, active = isPageActive)
+                val sleeve = min(min((maxHeight - topGap) * 0.92f, maxWidth / 1.5f), 230.dp)
+                if (sleeve >= 96.dp) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = topGap),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ChapterRecord(cover = cover, sleeve = sleeve, active = isPageActive)
+                    }
+                }
             }
             Column(verticalArrangement = Arrangement.Bottom) {
                 Eyebrow(

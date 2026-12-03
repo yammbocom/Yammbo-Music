@@ -193,24 +193,24 @@ fun buildRewindSlides(state: RewindUiState): List<RewindSlide> {
     if (totals != null && totals.songsCount > 0) {
         slides += RewindSlide.Intermediate(year, 1, songCovers)
         slides += RewindSlide.Count(
-            year, CountKind.SONGS, totals.songsCount, totals.songsMinutes, yearMinutes, songCovers.take(5)
+            year, CountKind.SONGS, totals.songsCount, totals.songsMinutes, yearMinutes, songCovers.take(12)
         )
         if (totals.albumsCount > 0 && state.topAlbums.isNotEmpty()) {
             slides += RewindSlide.Count(
                 year, CountKind.ALBUMS, totals.albumsCount, totals.albumsMinutes, yearMinutes,
-                state.topAlbums.mapNotNull { it?.coverUrl() }.take(5)
+                state.topAlbums.mapNotNull { it?.coverUrl() }.take(12)
             )
         }
         if (totals.artistsCount > 0 && state.topArtists.isNotEmpty()) {
             slides += RewindSlide.Count(
                 year, CountKind.ARTISTS, totals.artistsCount, totals.artistsMinutes, yearMinutes,
-                state.topArtists.mapNotNull { it?.coverUrl() }.take(5)
+                state.topArtists.mapNotNull { it?.coverUrl() }.take(12)
             )
         }
         if (totals.playlistsCount > 0 && state.topPlaylists.isNotEmpty()) {
             slides += RewindSlide.Count(
                 year, CountKind.PLAYLISTS, totals.playlistsCount, totals.playlistsMinutes, yearMinutes,
-                state.topPlaylists.mapNotNull { it?.coverUrl }.take(5)
+                state.topPlaylists.mapNotNull { it?.coverUrl }.take(12)
             )
         }
 

@@ -1,10 +1,10 @@
 package it.fast4x.riplay.extensions.rewind.slides
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -15,7 +15,7 @@ import it.fast4x.riplay.extensions.rewind.data.CountKind
 import it.fast4x.riplay.extensions.rewind.data.RewindSlide
 import it.fast4x.riplay.extensions.rewind.ui.BodyText
 import it.fast4x.riplay.extensions.rewind.ui.CountUpText
-import it.fast4x.riplay.extensions.rewind.ui.CoverFan
+import it.fast4x.riplay.extensions.rewind.ui.CoverMarquee
 import it.fast4x.riplay.extensions.rewind.ui.DisplayText
 import it.fast4x.riplay.extensions.rewind.ui.Eyebrow
 import it.fast4x.riplay.extensions.rewind.ui.SlideFrame
@@ -28,7 +28,7 @@ import it.fast4x.riplay.extensions.rewind.ui.rewindEnter
 
 /**
  * The numbers pages. Songs is the hero: the year's total minutes, counting up, and what that
- * means in hours. Albums, artists and playlists show their count plus a fan of covers.
+ * means in hours. Albums, artists and playlists show their count. Below, the covers run past.
  */
 @Composable
 fun CountSlide(slide: RewindSlide.Count, isPageActive: Boolean = false) {
@@ -66,10 +66,8 @@ fun CountSlide(slide: RewindSlide.Count, isPageActive: Boolean = false) {
     val numberSize = minOf(if (isSongs) 104f else 120f, 280f / (digits * 0.56f)).sp
 
     SlideFrame(year = slide.year, active = isPageActive, colors = colors, seed = 20 + slide.kind.ordinal) {
-        Column(
-            Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-        ) {
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.height(8.dp))
             Eyebrow(eyebrow, Modifier.rewindEnter(isPageActive, 0))
             Spacer(Modifier.height(6.dp))
             CountUpText(
@@ -107,8 +105,16 @@ fun CountSlide(slide: RewindSlide.Count, isPageActive: Boolean = false) {
                 )
                 BodyText(sub, Modifier.rewindEnter(isPageActive, 4), size = 15.sp, alpha = 0.6f)
             }
-            Spacer(Modifier.height(36.dp))
-            CoverFan(urls = slide.covers, active = isPageActive)
+            // The rest of the page: the user's covers running past, crossed by the Yammbo tape.
+            CoverMarquee(
+                covers = slide.covers,
+                year = slide.year,
+                active = isPageActive,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = 20.dp)
+                    .rewindEnter(isPageActive, 5),
+            )
         }
     }
 }

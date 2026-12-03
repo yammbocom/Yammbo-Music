@@ -302,8 +302,11 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
                                 try { tryAwaitRelease() } finally { holding = false }
                             },
                             onTap = { offset ->
-                                val target = if (offset.x < size.width * 0.3f) pagerState.currentPage - 1
-                                else pagerState.currentPage + 1
+                                // Mid-turn, count from where the turn is going, not from the
+                                // page that is already half gone (that skipped a page).
+                                val from = if (pagerState.isScrollInProgress) pagerState.targetPage
+                                else pagerState.currentPage
+                                val target = if (offset.x < size.width * 0.3f) from - 1 else from + 1
                                 if (target in 0..lastIndex) {
                                     scope.launch { pagerState.animateScrollToPage(target, animationSpec = PageTurn) }
                                 }
