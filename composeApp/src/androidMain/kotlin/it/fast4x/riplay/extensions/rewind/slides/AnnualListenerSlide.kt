@@ -47,6 +47,7 @@ import it.fast4x.riplay.extensions.rewind.ui.RewindFonts
 import it.fast4x.riplay.extensions.rewind.ui.SlideFrame
 import it.fast4x.riplay.extensions.rewind.ui.formatNumber
 import it.fast4x.riplay.extensions.rewind.ui.rememberCoverColors
+import it.fast4x.riplay.extensions.rewind.ui.rememberLoopPhase
 import it.fast4x.riplay.extensions.rewind.ui.rewindEnter
 
 private fun AnnualListenerLevel.icon(): Int = when (this) {
@@ -69,6 +70,7 @@ fun AnnualListenerSlide(slide: RewindSlide.AnnualListener, isPageActive: Boolean
     val next = AnnualListenerLevel.getNextLevel(level)
     val (rangeStart, rangeEnd) = AnnualListenerLevel.getRangeLevel(level)
     val ringColor = colors.firstOrNull() ?: Color.White
+    val pulse = rememberLoopPhase(2_400, isPageActive)
 
     SlideFrame(year = slide.year, active = isPageActive, colors = colors, seed = 50) {
         Column(
@@ -90,6 +92,15 @@ fun AnnualListenerSlide(slide: RewindSlide.AnnualListener, isPageActive: Boolean
                     .size(92.dp)
                     .drawBehind {
                         val stroke = 3.dp.toPx()
+                        // Sound waves leaving the badge, two out of step.
+                        for (k in 0..1) {
+                            val f = (pulse.value + k * 0.5f) % 1f
+                            drawCircle(
+                                color = ringColor.copy(alpha = (1f - f) * 0.45f),
+                                radius = size.minDimension / 2f * (1f + 0.9f * f),
+                                style = Stroke(2.dp.toPx()),
+                            )
+                        }
                         drawCircle(Color.Black.copy(alpha = 0.55f))
                         drawArc(
                             brush = Brush.sweepGradient(listOf(Color.White, ringColor, Color.White)),
