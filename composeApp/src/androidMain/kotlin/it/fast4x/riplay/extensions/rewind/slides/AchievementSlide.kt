@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yambo.music.R
+import it.fast4x.riplay.commonutils.cleanPrefix
 import it.fast4x.riplay.extensions.rewind.data.AchievementData
 import it.fast4x.riplay.extensions.rewind.data.RewindSlide
 import it.fast4x.riplay.extensions.rewind.ui.BodyText
@@ -110,7 +111,7 @@ private fun AchievementSlide(
                 }
                 Spacer(Modifier.height(18.dp))
                 DisplayText(
-                    text = data.title.orEmpty(),
+                    text = cleanPrefix(data.title.orEmpty()),
                     size = 30.sp,
                     lineHeight = 32.sp,
                     maxLines = 2,

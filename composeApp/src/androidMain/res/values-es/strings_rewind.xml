@@ -96,6 +96,8 @@
 
     <!-- Outro and chrome -->
     <string name="rwx_share">Compartir</string>
+    <string name="rwx_share_caption">Mi Rewind %1$d en Yammbo Music — music.yammbo.com</string>
+    <string name="rwx_share_chooser">Compartir tu Rewind</string>
     <string name="rwx_share_rewind">Compartir mi Rewind</string>
     <string name="rwx_replay">Ver de nuevo</string>
     <string name="rwx_thanks">Gracias por escuchar con Yammbo Music</string>

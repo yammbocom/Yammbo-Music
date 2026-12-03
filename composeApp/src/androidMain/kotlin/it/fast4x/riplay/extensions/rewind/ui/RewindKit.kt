@@ -822,7 +822,7 @@ fun Modifier.recordTo(
         drawContent()
     }
 
-/** Turns a recorded layer into a bitmap ready for [it.fast4x.riplay.extensions.visualbitmap.shareImage]. */
+/** Turns a recorded layer into a bitmap ready for [rewindStoryPoster]. */
 suspend fun GraphicsLayer.toShareBitmap(): Bitmap? = try {
     toImageBitmap().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
 } catch (e: kotlinx.coroutines.CancellationException) {

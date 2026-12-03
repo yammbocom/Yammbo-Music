@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -84,7 +85,8 @@ import it.fast4x.riplay.extensions.rewind.ui.toShareBitmap
 import it.fast4x.riplay.extensions.rewind.utils.rewindPauseMedia
 import it.fast4x.riplay.extensions.rewind.utils.rewindPlayMedia
 import it.fast4x.riplay.extensions.rewind.utils.rewindResumeMedia
-import it.fast4x.riplay.extensions.visualbitmap.shareImage
+import it.fast4x.riplay.extensions.rewind.ui.launchRewindShare
+import it.fast4x.riplay.extensions.rewind.ui.writeRewindShareFile
 import it.fast4x.riplay.ui.components.themed.LoaderScreen
 import it.fast4x.riplay.ui.components.themed.LoadingErrorScreen
 import kotlinx.coroutines.delay
@@ -232,6 +234,7 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val insets = RewindInsets(top = maxOf(statusTop, 12.dp), bottom = maxOf(navBottom, 8.dp))
 
+    val density = LocalDensity.current
     val layers = slides.map { rememberGraphicsLayer() }
 
     val actions = remember(layers) {
@@ -243,9 +246,26 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
                     try {
                         val bitmap = layer.toShareBitmap()
                         if (bitmap != null) {
-                            shareImage(context, bitmap)
+                            // Drop the empty bands under the header and above the share button.
+                            val uri = writeRewindShareFile(
+                                context = context,
+                                capture = bitmap,
+                                cropTopPx = with(density) { (insets.top + 28.dp).roundToPx() },
+                                cropBottomPx = with(density) { (insets.bottom + 48.dp).roundToPx() },
+                            )
+                            launchRewindShare(
+                                context = context,
+                                uri = uri,
+                                caption = context.getString(R.string.rwx_share_caption, year),
+                                chooserTitle = context.getString(R.string.rwx_share_chooser),
+                            )
                             launched = true
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Disk full, no app to share to...: stay on the story instead of crashing.
+                        e.printStackTrace()
                     } finally {
                         // When the chooser opened, ON_RESUME clears the flag on the way back.
                         if (!launched) sharing = false

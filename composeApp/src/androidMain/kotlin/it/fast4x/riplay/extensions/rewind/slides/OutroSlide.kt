@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yambo.music.R
+import it.fast4x.riplay.commonutils.cleanPrefix
 import it.fast4x.riplay.extensions.listenerlevel.AnnualListenerLevel
 import it.fast4x.riplay.extensions.rewind.data.RewindSlide
 import it.fast4x.riplay.extensions.rewind.data.rwxTitle
@@ -68,11 +69,11 @@ fun OutroSlideComposable(slide: RewindSlide.OutroSlide, isPageActive: Boolean = 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // What gets shared: the card on a black matte (added only to the shared image).
+            // What gets shared: the card alone; the story poster adds the background around it.
             Box(
                 Modifier
                     .rewindEnter(isPageActive, 0)
-                    .recordTo(layer, enabled = isPageActive, matte = Color.Black)
+                    .recordTo(layer, enabled = isPageActive)
                     .padding(10.dp)
             ) {
                 SummaryCard(slide, colors, level.rwxTitle)
@@ -137,13 +138,13 @@ private fun SummaryCard(slide: RewindSlide.OutroSlide, colors: List<Color>, leve
             Row(Modifier.fillMaxWidth()) {
                 RankColumn(
                     title = stringResource(R.string.rwx_outro_artists),
-                    names = slide.topArtists.map { it.artist.name.orEmpty() },
+                    names = slide.topArtists.map { cleanPrefix(it.artist.name.orEmpty()) },
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(14.dp))
                 RankColumn(
                     title = stringResource(R.string.rwx_outro_songs),
-                    names = slide.topSongs.map { it.song.title },
+                    names = slide.topSongs.map { cleanPrefix(it.song.title) },
                     modifier = Modifier.weight(1f),
                 )
             }

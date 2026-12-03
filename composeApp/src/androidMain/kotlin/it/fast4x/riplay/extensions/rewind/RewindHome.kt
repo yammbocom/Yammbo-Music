@@ -196,7 +196,7 @@ fun RewindYearCard(
         Column(
             Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 20.dp, end = 160.dp, top = 16.dp, bottom = 16.dp),
+                .padding(start = 20.dp, end = 184.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Eyebrow(stringResource(R.string.rwx_card_eyebrow, year), alpha = 0.8f)

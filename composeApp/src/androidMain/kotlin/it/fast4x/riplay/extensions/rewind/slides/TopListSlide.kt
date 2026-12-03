@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yambo.music.R
+import it.fast4x.riplay.commonutils.cleanPrefix
 import it.fast4x.riplay.extensions.rewind.data.RewindSlide
 import it.fast4x.riplay.extensions.rewind.data.coverUrl
 import it.fast4x.riplay.extensions.rewind.ui.CoverImage
@@ -120,7 +121,7 @@ private fun HeroRow(row: TopRow, modifier: Modifier) {
         Column(Modifier.padding(start = 14.dp).weight(1f)) {
             MonoText("01", alpha = 0.55f)
             Text(
-                text = row.title,
+                text = cleanPrefix(row.title),
                 style = TextStyle(
                     fontFamily = RewindFonts.geist,
                     fontWeight = FontWeight.Bold,
@@ -190,7 +191,7 @@ private fun CompactRow(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = row.title,
+                text = cleanPrefix(row.title),
                 style = TextStyle(
                     fontFamily = RewindFonts.geist,
                     fontWeight = FontWeight.Medium,
