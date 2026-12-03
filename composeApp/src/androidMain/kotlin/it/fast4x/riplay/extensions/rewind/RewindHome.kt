@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,7 +143,7 @@ fun RewindYearCard(
         label = "rewindSweepX",
     )
 
-    Box(
+    BoxWithConstraints(
         modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
@@ -166,20 +167,25 @@ fun RewindYearCard(
     ) {
         RewindAura(colors = colors, modifier = Modifier.matchParentSize(), seed = year)
 
+        // The cover stack shrinks on narrow cards, and the text always keeps a clear gap to it,
+        // so a long or wrapped title never runs into the covers.
+        val stackWidth = (maxWidth * 0.34f).coerceIn(112.dp, 150.dp)
+        val k = stackWidth / 150.dp
+
         // Top three covers: #1 in front and straight, #2 and #3 tilted behind it.
         Box(
             Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 18.dp)
-                .size(width = 150.dp, height = 140.dp)
+                .size(width = stackWidth, height = 140.dp * k)
         ) {
             val order = listOf(1, 2, 0)
             order.forEach { index ->
                 val url = covers.getOrNull(index) ?: return@forEach
                 val (x, y, rotation) = when (index) {
-                    1 -> Triple((-4).dp, 20.dp, -9f)
-                    2 -> Triple(54.dp, 24.dp, 9f)
-                    else -> Triple(24.dp, 0.dp, 0f)
+                    1 -> Triple((-4).dp * k, 20.dp * k, -9f)
+                    2 -> Triple(54.dp * k, 24.dp * k, 9f)
+                    else -> Triple(24.dp * k, 0.dp, 0f)
                 }
                 Box(
                     Modifier
@@ -188,7 +194,7 @@ fun RewindYearCard(
                         .graphicsLayer { rotationZ = rotation }
                         .shadow(12.dp, RoundedCornerShape(12.dp))
                 ) {
-                    CoverImage(url, 92.dp, shape = RoundedCornerShape(12.dp))
+                    CoverImage(url, 92.dp * k, shape = RoundedCornerShape(12.dp))
                 }
             }
         }
@@ -196,7 +202,7 @@ fun RewindYearCard(
         Column(
             Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 20.dp, end = 184.dp, top = 16.dp, bottom = 16.dp),
+                .padding(start = 20.dp, end = 18.dp + stackWidth + 28.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Eyebrow(stringResource(R.string.rwx_card_eyebrow, year), alpha = 0.8f)
