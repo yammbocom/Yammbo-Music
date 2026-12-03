@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.max
 import kotlin.math.min
 
 private const val POSTER_WIDTH = 1080
@@ -74,7 +75,10 @@ fun rewindStoryPoster(src: Bitmap, cropTopPx: Int = 0, cropBottomPx: Int = 0): B
 
     val maxW = if (isPage) POSTER_WIDTH.toFloat() else POSTER_WIDTH * 0.88f
     val maxH = if (isPage) POSTER_HEIGHT.toFloat() else POSTER_HEIGHT * 0.8f
-    val scale = min(maxW / cropped.width, maxH / cropped.height)
+    // A page fills the poster (it is a hair taller than 9:16 after the crop, so only a few rows
+    // of its empty top and bottom margins are lost, instead of thin side bars); a card fits.
+    val scale = if (isPage) max(maxW / cropped.width, maxH / cropped.height)
+    else min(maxW / cropped.width, maxH / cropped.height)
     val w = cropped.width * scale
     val h = cropped.height * scale
     val left = (POSTER_WIDTH - w) / 2f
