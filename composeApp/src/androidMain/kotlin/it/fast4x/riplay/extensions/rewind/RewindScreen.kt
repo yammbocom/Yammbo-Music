@@ -1,6 +1,8 @@
 package it.fast4x.riplay.extensions.rewind
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +39,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -93,6 +96,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** Page turn speed and curve, for taps and the auto-advance alike. */
+private val PageTurn = tween<Float>(durationMillis = 650, easing = FastOutSlowInEasing)
 
 @Composable
 private fun RewindSlideContent(slide: RewindSlide, isPageActive: Boolean) {
@@ -227,7 +233,10 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
             if (running && !pagerState.isScrollInProgress) elapsed += dt
             progress.floatValue = (elapsed.toFloat() / duration).coerceIn(0f, 1f)
         }
-        if (currentPage < lastIndex) pagerState.animateScrollToPage(currentPage + 1)
+        // Launched outside this effect: halfway through the scroll currentPage already changes,
+        // which restarts the effect, and an animation started here would be cancelled mid-way
+        // (the page then stayed half on screen).
+        if (currentPage < lastIndex) scope.launch { pagerState.animateScrollToPage(currentPage + 1, animationSpec = PageTurn) }
     }
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -296,7 +305,7 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
                                 val target = if (offset.x < size.width * 0.3f) pagerState.currentPage - 1
                                 else pagerState.currentPage + 1
                                 if (target in 0..lastIndex) {
-                                    scope.launch { pagerState.animateScrollToPage(target) }
+                                    scope.launch { pagerState.animateScrollToPage(target, animationSpec = PageTurn) }
                                 }
                             },
                         )
@@ -311,15 +320,20 @@ private fun RewindPlayer(slides: List<RewindSlide>, year: Int, onClose: () -> Un
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                // Outgoing page recedes (scale + dim); the incoming one just slides in.
-                                val offset = (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
-                                if (offset > 0f) {
-                                    val o = offset.coerceIn(0f, 1f)
-                                    val s = 1f - 0.08f * o
-                                    scaleX = s
-                                    scaleY = s
-                                    alpha = 1f - 0.5f * o
+                                // Story cube: each page turns around its shared edge with the next.
+                                val position = pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction
+                                if (position > -1f && position < 1f) {
+                                    cameraDistance = 12f * this.density
+                                    transformOrigin = TransformOrigin(if (position < 0f) 1f else 0f, 0.5f)
+                                    rotationY = 90f * position
                                 }
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                // The face turning away darkens, like a real cube side.
+                                val position = pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction
+                                val shade = kotlin.math.abs(position).coerceIn(0f, 1f) * 0.6f
+                                if (shade > 0.01f) drawRect(Color.Black.copy(alpha = shade))
                             }
                             .recordTo(layers[pageIndex], enabled = pagerState.currentPage == pageIndex)
                     ) {
