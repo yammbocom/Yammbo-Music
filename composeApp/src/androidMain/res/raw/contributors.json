@@ -19,7 +19,7 @@
     "type": "User",
     "user_view_type": "public",
     "site_admin": false,
-    "contributions": 17355
+    "contributions": 17996
   },
   {
     "login": "vfsfitvnm",
@@ -107,7 +107,7 @@
     "type": "User",
     "user_view_type": "public",
     "site_admin": false,
-    "contributions": 123
+    "contributions": 137
   },
   {
     "login": "martkol",
@@ -308,28 +308,6 @@
     "contributions": 17
   },
   {
-    "login": "DanielSevillano",
-    "id": 68847306,
-    "node_id": "MDQ6VXNlcjY4ODQ3MzA2",
-    "avatar_url": "https://avatars.githubusercontent.com/u/68847306?v=4",
-    "gravatar_id": "",
-    "url": "https://api.github.com/users/DanielSevillano",
-    "html_url": "https://github.com/DanielSevillano",
-    "followers_url": "https://api.github.com/users/DanielSevillano/followers",
-    "following_url": "https://api.github.com/users/DanielSevillano/following{/other_user}",
-    "gists_url": "https://api.github.com/users/DanielSevillano/gists{/gist_id}",
-    "starred_url": "https://api.github.com/users/DanielSevillano/starred{/owner}{/repo}",
-    "subscriptions_url": "https://api.github.com/users/DanielSevillano/subscriptions",
-    "organizations_url": "https://api.github.com/users/DanielSevillano/orgs",
-    "repos_url": "https://api.github.com/users/DanielSevillano/repos",
-    "events_url": "https://api.github.com/users/DanielSevillano/events{/privacy}",
-    "received_events_url": "https://api.github.com/users/DanielSevillano/received_events",
-    "type": "User",
-    "user_view_type": "public",
-    "site_admin": false,
-    "contributions": 13
-  },
-  {
     "login": "github-actions[bot]",
     "id": 41898282,
     "node_id": "MDM6Qm90NDE4OTgyODI=",
@@ -347,6 +325,28 @@
     "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
     "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
     "type": "Bot",
+    "user_view_type": "public",
+    "site_admin": false,
+    "contributions": 15
+  },
+  {
+    "login": "DanielSevillano",
+    "id": 68847306,
+    "node_id": "MDQ6VXNlcjY4ODQ3MzA2",
+    "avatar_url": "https://avatars.githubusercontent.com/u/68847306?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/DanielSevillano",
+    "html_url": "https://github.com/DanielSevillano",
+    "followers_url": "https://api.github.com/users/DanielSevillano/followers",
+    "following_url": "https://api.github.com/users/DanielSevillano/following{/other_user}",
+    "gists_url": "https://api.github.com/users/DanielSevillano/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/DanielSevillano/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/DanielSevillano/subscriptions",
+    "organizations_url": "https://api.github.com/users/DanielSevillano/orgs",
+    "repos_url": "https://api.github.com/users/DanielSevillano/repos",
+    "events_url": "https://api.github.com/users/DanielSevillano/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/DanielSevillano/received_events",
+    "type": "User",
     "user_view_type": "public",
     "site_admin": false,
     "contributions": 13
