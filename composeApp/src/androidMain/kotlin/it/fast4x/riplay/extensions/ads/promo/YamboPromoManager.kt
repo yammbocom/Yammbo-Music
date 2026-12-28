@@ -3,8 +3,8 @@ package it.fast4x.riplay.extensions.ads.promo
 import android.content.Context
 import android.content.Intent
 import it.fast4x.riplay.extensions.ads.YammboAdManager
-import it.fast4x.riplay.extensions.customtabs.YammboCustomTabs
 import it.fast4x.riplay.extensions.yammboapi.YammboAuthManager
+import it.fast4x.riplay.extensions.yammboapi.YammboBackend
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
@@ -79,13 +79,8 @@ object YamboPromoManager {
     }
 
     fun launchUpgradeFlow(context: Context) {
-        val userId = runCatching { YammboAuthManager(context).getUserId() }.getOrDefault(-1)
-        val url = if (userId > 0)
-            "https://music.yammbo.com/app-music/pricing?user_id=$userId"
-        else
-            "https://music.yammbo.com/app-music/pricing"
-        Timber.d("YamboPromo launching upgrade flow url=$url")
-        YammboCustomTabs.open(context, url)
+        Timber.d("YamboPromo launching upgrade flow")
+        YammboBackend.openPricing(context)
     }
 
     fun launchFullScreenActivity(context: Context) {

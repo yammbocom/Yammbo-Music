@@ -234,6 +234,23 @@ data class WebTrackLink(
     val artist: String? = null
 )
 
+// A playlist (/playlist/{uuid}) or catalogue list (/list/d{n}) shared from the website
+// -> GET /api/v1/app-links/{playlist|list}/{id}. Songs carry no YouTube id: the app matches them.
+@Serializable
+data class WebListLink(
+    val found: Boolean = false,
+    val title: String? = null,
+    val songs: List<WebListSong> = emptyList(),
+    val truncated: Boolean = false
+)
+
+@Serializable
+data class WebListSong(
+    val title: String,
+    val artist: String? = null,
+    @SerialName("duration_ms") val durationMs: Long? = null
+)
+
 // Feature use, empty searches and playback errors -> POST /api/v1/app-events.
 // The server keeps a closed list of names (AppEventController::EVENTS); anything else is a 422.
 @Serializable

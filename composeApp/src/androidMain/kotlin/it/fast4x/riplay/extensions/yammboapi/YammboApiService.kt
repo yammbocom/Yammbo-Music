@@ -17,8 +17,8 @@ import timber.log.Timber
 
 object YammboApiService {
 
-    private const val BASE_URL = "https://music.yammbo.com/api/v1/auth"
-    private const val SUPPORT_BASE = "https://music.yammbo.com/api/v1"
+    private const val BASE_URL = "${YammboBackend.ORIGIN}/api/v1/auth"
+    private const val SUPPORT_BASE = "${YammboBackend.ORIGIN}/api/v1"
 
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -145,7 +145,7 @@ object YammboApiService {
      * ignores user_id (kept only for servers/versions that predate the token check).
      */
     suspend fun checkSubscription(userId: Int, token: String?): Result<SubscriptionStatusResponse> = runCatching {
-        val response = client.get("https://music.yammbo.com/app-music/subscription-status") {
+        val response = client.get("${YammboBackend.ORIGIN}/app-music/subscription-status") {
             header("Accept", "application/json")
             if (!token.isNullOrBlank()) header("Authorization", "Bearer $token")
             url { parameters.append("user_id", userId.toString()) }
@@ -213,6 +213,17 @@ object YammboApiService {
         .getOrNull()?.takeIf { it.found }
 
     /**
+     * The songs of a playlist or list shared from the website. Null when the server does not know
+     * it, it is private, or the server predates this route: the caller opens the web page instead.
+     */
+    suspend fun resolveWebList(kind: String, id: String): WebListLink? = runCatching {
+        client.get("$SUPPORT_BASE/app-links/$kind/$id") {
+            header("Accept", "application/json")
+        }.takeIf { it.status.isSuccess() }?.body<WebListLink>()
+    }.onFailure { Timber.e("YammboApi resolveWebList error: ${it.message}") }
+        .getOrNull()?.takeIf { it.found && it.songs.isNotEmpty() }
+
+    /**
      * Send a batch of app events. False only when it is worth trying again later (no network,
      * a 5xx); a 4xx means the batch itself is wrong, so it is dropped rather than retried.
      */
@@ -230,7 +241,7 @@ object YammboApiService {
     }.onFailure { Timber.e("YammboApi reportEvents error: ${it.message}") }.getOrDefault(false)
 
     // TV Link (QR device pairing)
-    private const val TV_LINK_BASE = "https://music.yammbo.com/api/v1/tv-link"
+    private const val TV_LINK_BASE = "${YammboBackend.ORIGIN}/api/v1/tv-link"
 
     suspend fun tvLinkGenerate(): Result<TvLinkGenerateResponse> = runCatching {
         client.post("$TV_LINK_BASE/generate") {

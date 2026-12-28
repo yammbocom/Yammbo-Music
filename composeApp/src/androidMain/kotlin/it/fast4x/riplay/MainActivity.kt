@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.unit.LayoutDirection
@@ -176,8 +177,11 @@ import it.fast4x.riplay.extensions.preferences.preloadOnMobileDataKey
 import it.fast4x.riplay.extensions.preferences.playLocalCopyKey
 import it.fast4x.riplay.extensions.preferences.autoDownloadFavoritesKey
 import it.fast4x.riplay.extensions.preferences.castShowVideoKey
+import it.fast4x.riplay.extensions.customtabs.YammboCustomTabs
 import it.fast4x.riplay.extensions.yammboapi.AppEvents
+import it.fast4x.riplay.extensions.yammboapi.WebListLink
 import it.fast4x.riplay.extensions.yammboapi.YammboApiService
+import it.fast4x.riplay.extensions.yammboapi.YammboBackend
 import it.fast4x.riplay.utils.isConnectionMetered
 import it.fast4x.riplay.utils.UpdateDownloader
 import androidx.lifecycle.repeatOnLifecycle
@@ -230,6 +234,7 @@ import it.fast4x.riplay.ui.components.rememberBottomSheetState
 import it.fast4x.riplay.ui.components.themed.ConfirmationDialog
 import it.fast4x.riplay.ui.components.themed.SpotifyImportHost
 import it.fast4x.riplay.utils.spotify.SpotifyImport
+import it.fast4x.riplay.utils.spotify.SpotifyTrack
 import it.fast4x.riplay.ui.components.themed.CrossfadeContainer
 import it.fast4x.riplay.ui.components.themed.BoxWithMessages
 import it.fast4x.riplay.ui.components.themed.SmartMessage
@@ -321,6 +326,8 @@ class MainActivity :
 
     private var binder by mutableStateOf<PlayerService.Binder?>(null)
     private var intentUriData by mutableStateOf<Uri?>(null)
+    private var pendingTvLinkCode by mutableStateOf<String?>(null)
+    private var pendingWebList by mutableStateOf<WebListLink?>(null)
 
     lateinit var authManager: it.fast4x.riplay.extensions.yammboapi.YammboAuthManager
         private set
@@ -1477,6 +1484,43 @@ class MainActivity :
 
                                 SpotifyImportHost()
 
+                                pendingWebList?.let { list ->
+                                    val name = list.title.orEmpty().ifBlank { "Yammbo Music" }
+                                    ConfirmationDialog(
+                                        text = pluralStringResource(
+                                            R.plurals.web_list_save_message, list.songs.size, name, list.songs.size
+                                        ),
+                                        confirmText = stringResource(R.string.web_list_save_button),
+                                        onDismiss = {
+                                            pendingWebList = null
+                                            // Or it would come back when the activity is recreated
+                                            intent?.data = null
+                                        },
+                                        onConfirm = {
+                                            SpotifyImport.startFromTracks(
+                                                name,
+                                                list.songs.mapIndexed { index, song ->
+                                                    // The importer tells songs apart by this id
+                                                    SpotifyTrack("web:$index", song.title, song.artist.orEmpty(), song.durationMs ?: 0L)
+                                                }
+                                            )
+                                            SpotifyImport.openDialog()
+                                        }
+                                    )
+                                }
+
+                                pendingTvLinkCode?.let { code ->
+                                    ConfirmationDialog(
+                                        text = stringResource(R.string.tv_link_confirm_title) +
+                                                "\n\n" +
+                                                stringResource(R.string.tv_link_confirm_message, code),
+                                        confirmText = stringResource(R.string.tv_link_confirm_button),
+                                        cancelText = stringResource(R.string.cancel),
+                                        onDismiss = ::dismissTvLink,
+                                        onConfirm = { confirmTvLink(code) }
+                                    )
+                                }
+
                                 // Popup shown when online playback fails for
                                 // content that likely requires the user's
                                 // YouTube account and the user is not logged in.
@@ -1821,7 +1865,7 @@ class MainActivity :
                 // them; links shared from the website carry catalogue numbers, which the server
                 // turns into the video (or the title and artist to search and play). Anything
                 // unresolved falls back to searching the name in the slug.
-                if (uri.host == "music.yammbo.com") {
+                if (YammboBackend.isOurs(uri.host)) {
                     val segments = uri.pathSegments
                     val id = segments.getOrNull(1)
                     val slugText = segments.getOrNull(2)?.replace('-', ' ')
@@ -1850,8 +1894,11 @@ class MainActivity :
                                 "artist" ->
                                     if (id?.startsWith("UC") == true) navController.navigate(route = "${NavRoutes.artist.name}/$id")
                                     else searchFor(slugText)
+                                // The website's own ids: a list is "d" + a number, a playlist a UUID.
+                                "list" -> openWebList(uri, "list", id)
                                 "playlist" -> when {
                                     id == null -> {}
+                                    WEB_PLAYLIST_ID.matches(id) -> openWebList(uri, "playlist", id)
                                     id.startsWith("MPSP") -> navController.navigate(route = "${NavRoutes.podcast.name}/$id")
                                     id.startsWith("OLAK5uy_") -> openAlbumOfPlaylist(id)
                                     id.all { it.isDigit() } -> searchFor(slugText)
@@ -1861,7 +1908,11 @@ class MainActivity :
                                         openPlaylistOrMix(navController, if (isPersonalMix(key)) snapshotFlow { this@MainActivity.binder }.filterNotNull().first() else this@MainActivity.binder, key)
                                     }
                                 }
-                                "podcast" -> id?.let { navController.navigate(route = "${NavRoutes.podcast.name}/$it") }
+                                // A number is a show of the website's own directory, unknown to YouTube.
+                                "podcast" -> id?.let {
+                                    if (it.all(Char::isDigit)) YammboCustomTabs.open(this@MainActivity, uri.toString())
+                                    else navController.navigate(route = "${NavRoutes.podcast.name}/$it")
+                                }
                                 "open" -> if (id == "premium") PremiumGuard.openPricing(this@MainActivity)
                                 // "tv-link" is handled by handleTvLinkDeepLink; "open/…" otherwise
                                 // just brings the app up.
@@ -2051,50 +2102,59 @@ class MainActivity :
         it.fast4x.riplay.service.VoiceSearchIntent.handle(this, intent)
     }
 
+    /** Offers to save a list shared from the website; opens its page when the app cannot read it. */
+    private suspend fun openWebList(uri: Uri, kind: String, id: String?) {
+        val list = id?.takeIf { WEB_PLAYLIST_ID.matches(it) || WEB_LIST_ID.matches(it) }
+            ?.let { YammboApiService.resolveWebList(kind, it) }
+        if (list != null) pendingWebList = list else YammboCustomTabs.open(this, uri.toString())
+    }
+
     /**
      * When the user scans the TV QR code on their phone, Android routes
      * https://music.yammbo.com/tv-link?code=... here via the intent filter.
-     * If the user is already logged in we confirm the pairing in one tap
-     * using the stored Sanctum token — no email/password re-entry.
+     * Confirming hands this account's session to whoever holds the code, and any web page or
+     * message can open that link, so it only asks: [confirmTvLink] runs from the dialog.
      */
-    private fun handleTvLinkDeepLink(uri: android.net.Uri) {
-        if (uri.host != "music.yammbo.com") return
-        val path = uri.path ?: return
-        if (!path.startsWith("/tv-link")) return
+    private fun handleTvLinkDeepLink(uri: Uri) {
+        if (!YammboBackend.isOurs(uri.host)) return
+        if (uri.pathSegments.firstOrNull() != "tv-link") return
 
         val code = uri.getQueryParameter("code")?.trim()?.uppercase().orEmpty()
         if (code.isEmpty()) return
 
-        val authManager = it.fast4x.riplay.extensions.yammboapi.YammboAuthManager(this)
-        val token = authManager.getAccessToken()
-
-        if (!authManager.isLoggedIn() || token.isNullOrEmpty()) {
+        if (!authManager.isLoggedIn() || authManager.getAccessToken().isNullOrEmpty()) {
             SmartMessage(
-                "Inicia sesión en la app para vincular tu TV.",
+                getString(R.string.tv_link_sign_in_first),
                 type = PopupType.Warning,
                 context = this
             )
             return
         }
-
-        lifecycleScope.launch {
-            val result = it.fast4x.riplay.extensions.yammboapi.YammboApiService
-                .tvLinkConfirmFromApp(code, token)
-
-            val status = result.getOrNull() ?: -1
-            val (message, type) = when (status) {
-                200 -> "¡TV vinculada! Vuelve a tu televisor." to PopupType.Success
-                401 -> "Tu sesión expiró. Vuelve a iniciar sesión." to PopupType.Error
-                404 -> "Código inválido." to PopupType.Error
-                409 -> "Este código ya fue utilizado." to PopupType.Warning
-                410 -> "El código expiró. Genera uno nuevo en la TV." to PopupType.Error
-                422 -> "Código requerido." to PopupType.Error
-                else -> "No se pudo vincular la TV. Revisa tu conexión." to PopupType.Error
-            }
-            SmartMessage(message, type = type, context = this@MainActivity)
-        }
+        pendingTvLinkCode = code
     }
 
+    /** Closes the dialog, and drops the link so a rotation does not ask again. */
+    private fun dismissTvLink() {
+        pendingTvLinkCode = null
+        if (intent?.data?.pathSegments?.firstOrNull() == "tv-link") intent.data = null
+    }
+
+    private fun confirmTvLink(code: String) {
+        val token = authManager.getAccessToken()?.takeIf { it.isNotEmpty() } ?: return
+        lifecycleScope.launch {
+            val status = it.fast4x.riplay.extensions.yammboapi.YammboApiService
+                .tvLinkConfirmFromApp(code, token).getOrNull() ?: -1
+            val (message, type) = when (status) {
+                200 -> R.string.tv_link_done to PopupType.Success
+                401 -> R.string.tv_link_session_expired to PopupType.Error
+                404, 422 -> R.string.tv_link_invalid_code to PopupType.Error
+                409 -> R.string.tv_link_used_code to PopupType.Warning
+                410 -> R.string.tv_link_expired_code to PopupType.Error
+                else -> R.string.tv_link_failed to PopupType.Error
+            }
+            SmartMessage(getString(message), type = type, context = this@MainActivity)
+        }
+    }
 
     override fun onStop() {
         super.onStop()
@@ -2147,6 +2207,9 @@ class MainActivity :
     }
 
     companion object {
+        private val WEB_PLAYLIST_ID = Regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
+        private val WEB_LIST_ID = Regex("^d[0-9]+$")
+
         const val action_search = "it.fast4x.riplay.action.search"
         const val action_songs = "it.fast4x.riplay.action.songs"
         const val action_albums = "it.fast4x.riplay.action.albums"

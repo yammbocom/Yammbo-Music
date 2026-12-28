@@ -2,8 +2,8 @@ package it.fast4x.riplay.extensions.ads
 
 import android.content.Context
 import it.fast4x.riplay.enums.PopupType
-import it.fast4x.riplay.extensions.customtabs.YammboCustomTabs
 import it.fast4x.riplay.extensions.yammboapi.YammboAuthManager
+import it.fast4x.riplay.extensions.yammboapi.YammboBackend
 import it.fast4x.riplay.ui.components.themed.SmartMessage
 import timber.log.Timber
 
@@ -53,11 +53,6 @@ object PremiumGuard {
     }
 
     fun openPricing(context: Context) {
-        val userId = YammboAuthManager(context).getUserId()
-        val url = if (userId > 0)
-            "https://music.yammbo.com/app-music/pricing?user_id=$userId"
-        else
-            "https://music.yammbo.com/app-music/pricing"
-        YammboCustomTabs.open(context, url)
+        YammboBackend.openPricing(context)
     }
 }

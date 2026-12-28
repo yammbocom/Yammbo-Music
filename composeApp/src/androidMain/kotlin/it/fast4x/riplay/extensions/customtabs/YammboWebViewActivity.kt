@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +22,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.yambo.music.BuildConfig
 import com.yambo.music.R
+import it.fast4x.riplay.extensions.yammboapi.YammboBackend
 
 class YammboWebViewActivity : AppCompatActivity() {
 
@@ -97,7 +99,7 @@ class YammboWebViewActivity : AppCompatActivity() {
             // misses sideload installs; this is the bridge.
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                if (url != null && url.contains("music.yammbo.com")) {
+                if (url != null && YammboBackend.isOurs(Uri.parse(url).host)) {
                     view.evaluateJavascript(
                         "try { localStorage.setItem('yambo_apk_installed', String(Date.now())); } catch(_) {}",
                         null
@@ -138,7 +140,7 @@ class YammboWebViewActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "yambo_url"
         const val EXTRA_TITLE = "yambo_title"
-        private const val DEFAULT_URL = "https://music.yammbo.com/app-music/pricing"
+        private const val DEFAULT_URL = "${YammboBackend.ORIGIN}/app-music/pricing"
 
         fun open(context: Context, url: String, title: String? = null) {
             val intent = Intent(context, YammboWebViewActivity::class.java).apply {

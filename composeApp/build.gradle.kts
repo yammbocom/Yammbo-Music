@@ -621,12 +621,16 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             manifestPlaceholders["appName"] = "Yammbo Music Debug"
+            // Only debug builds can talk to another server: -PyammboHost=<host>
+            val yammboHost = propertyOrEmpty("yammboHost").ifEmpty { "music.yammbo.com" }
+            buildConfigField("String", "YAMMBO_HOST", "\"$yammboHost\"")
         }
 
         release {
             vcsInfo.include = true
             isMinifyEnabled = true
             isShrinkResources = true
+            buildConfigField("String", "YAMMBO_HOST", "\"music.yammbo.com\"")
             manifestPlaceholders["appName"] = "Yammbo Music"
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

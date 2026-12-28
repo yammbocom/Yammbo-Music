@@ -9,4 +9,21 @@
     <string name="auth_verify_sent_to">We sent a 6-digit code to</string>
     <string name="auth_verify_expires">Expires in 30 min</string>
     <string name="auth_resend_code_in">Resend in %1$s</string>
+    <!-- Pairing a TV from its QR code -->
+    <string name="tv_link_confirm_title">Link this TV to your account?</string>
+    <string name="tv_link_confirm_message">Continue only if your TV is showing the code %1$s right now. Whoever has that TV will be signed in to your account.</string>
+    <string name="tv_link_confirm_button">Link TV</string>
+    <string name="tv_link_sign_in_first">Sign in to the app to link your TV.</string>
+    <string name="tv_link_done">TV linked! Go back to your TV.</string>
+    <string name="tv_link_session_expired">Your session has expired. Sign in again.</string>
+    <string name="tv_link_invalid_code">That code is not valid.</string>
+    <string name="tv_link_used_code">That code has already been used.</string>
+    <string name="tv_link_expired_code">The code has expired. Get a new one on your TV.</string>
+    <string name="tv_link_failed">Couldn\'t link the TV. Check your connection.</string>
+    <!-- A list shared from the website -->
+    <plurals name="web_list_save_message">
+        <item quantity="one">Save “%1$s” (%2$d song) to your library?</item>
+        <item quantity="other">Save “%1$s” (%2$d songs) to your library?</item>
+    </plurals>
+    <string name="web_list_save_button">Save</string>
 </resources>

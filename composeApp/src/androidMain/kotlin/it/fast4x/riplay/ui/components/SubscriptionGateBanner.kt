@@ -1,6 +1,5 @@
 package it.fast4x.riplay.ui.components
 
-import it.fast4x.riplay.extensions.customtabs.YammboCustomTabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,6 +35,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.yambo.music.R
 import it.fast4x.riplay.extensions.yammboapi.YammboApiService
 import it.fast4x.riplay.extensions.yammboapi.YammboAuthManager
+import it.fast4x.riplay.extensions.yammboapi.YammboBackend
 import it.fast4x.riplay.utils.colorPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,12 +134,7 @@ fun SubscriptionGateOverlay(
 
                 Button(
                     onClick = {
-                        val userId = authManager.getUserId()
-                        val pricingUrl = if (userId > 0)
-                            "https://music.yammbo.com/app-music/pricing?user_id=$userId"
-                        else
-                            "https://music.yammbo.com/app-music/pricing"
-                        YammboCustomTabs.open(context, pricingUrl)
+                        YammboBackend.openPricing(context)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent

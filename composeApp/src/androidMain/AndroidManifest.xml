@@ -197,6 +197,7 @@
                 <data android:pathPrefix="/album/" />
                 <data android:pathPrefix="/artist/" />
                 <data android:pathPrefix="/playlist/" />
+                <data android:pathPrefix="/list/" />
                 <data android:pathPrefix="/podcast/" />
                 <data android:pathPrefix="/open" />
             </intent-filter>

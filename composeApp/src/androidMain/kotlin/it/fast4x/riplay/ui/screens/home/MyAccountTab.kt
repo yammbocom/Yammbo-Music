@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import android.content.Intent
-import android.net.Uri
 import coil.compose.AsyncImage
 import com.yambo.music.R
 import it.fast4x.riplay.LocalPlayerServiceBinder
@@ -54,12 +53,12 @@ import it.fast4x.riplay.data.Database
 import it.fast4x.riplay.enums.ColorPaletteMode
 import it.fast4x.riplay.enums.NavRoutes
 import it.fast4x.riplay.enums.NavigationBarPosition
-import it.fast4x.riplay.extensions.customtabs.YammboCustomTabs
 import it.fast4x.riplay.extensions.preferences.colorPaletteModeKey
 import it.fast4x.riplay.extensions.preferences.navigationBarPositionKey
 import it.fast4x.riplay.extensions.preferences.rememberPreference
 import it.fast4x.riplay.extensions.yammboapi.YammboApiService
 import it.fast4x.riplay.extensions.yammboapi.YammboAuthManager
+import it.fast4x.riplay.extensions.yammboapi.YammboBackend
 import it.fast4x.riplay.service.PlayerService
 import it.fast4x.riplay.ui.components.StaggeredEntry
 import it.fast4x.riplay.ui.components.pressable
@@ -213,7 +212,7 @@ fun MyAccountTab(
                 isSubscribed = isSubscribed,
                 subscriptionPlan = subscriptionPlan,
                 renewsAt = renewsAt,
-                onAction = { openSubscriptionPage(context, authManager, isSubscribed) }
+                onAction = { openSubscriptionPage(context, isSubscribed) }
             )
         }
 
@@ -253,7 +252,7 @@ fun MyAccountTab(
                     else stringResource(R.string.pricing),
                     iconId = if (isSubscribed) R.drawable.sparkles else R.drawable.globe
                 ) {
-                    openSubscriptionPage(context, authManager, isSubscribed)
+                    openSubscriptionPage(context, isSubscribed)
                 }
             }
         }
@@ -686,22 +685,5 @@ private fun formatRenewalDate(raw: String): String? {
     }.getOrElse { raw }
 }
 
-private fun openSubscriptionPage(
-    context: android.content.Context,
-    authManager: YammboAuthManager,
-    isSubscribed: Boolean,
-) {
-    val userId = authManager.getUserId()
-    val token = authManager.getAccessToken().orEmpty()
-    val base = if (isSubscribed) "/app-music/billing" else "/app-music/pricing"
-
-    val params = buildList {
-        if (userId > 0) add("user_id=$userId")
-        if (token.isNotEmpty()) add("token=" + Uri.encode(token))
-        add("lang=es")
-    }
-    val qs = if (params.isEmpty()) "" else "?" + params.joinToString("&")
-    val url = "https://music.yammbo.com$base$qs"
-
-    YammboCustomTabs.open(context, url)
-}
+private fun openSubscriptionPage(context: android.content.Context, isSubscribed: Boolean) =
+    if (isSubscribed) YammboBackend.openBilling(context) else YammboBackend.openPricing(context)
