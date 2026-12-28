@@ -89,9 +89,17 @@ jobs:
           echo "name=$(basename $APK_PATH)" >> "$GITHUB_OUTPUT"
 
       - name: Verify APK signature
+        env:
+          EXPECTED_CERT_SHA256: 6cba05e6d20a939592fb0c6a31d4dfee97a236bbc33875625d25ffe0e016d980
         run: |
           BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "${{ steps.apk.outputs.path }}"
+          CERTS=$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "${{ steps.apk.outputs.path }}")
+          echo "$CERTS"
+          # Android only installs an update signed with the certificate of the installed app
+          if ! grep -qi "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" <<< "$CERTS"; then
+            echo "::error::Signed with a different certificate than the published app."
+            exit 1
+          fi
 
       - name: Compute APK SHA-256
         id: hash
