@@ -8,6 +8,7 @@ import it.fast4x.environment.models.MusicResponsiveListItemRenderer
 import it.fast4x.environment.models.MusicTwoRowItemRenderer
 import it.fast4x.environment.models.NavigationEndpoint
 import it.fast4x.environment.models.SectionListRenderer
+import it.fast4x.environment.models.credits
 import it.fast4x.environment.models.oddElements
 import kotlinx.serialization.Serializable
 
@@ -127,7 +128,7 @@ data class HomePage(
                                 renderer.title?.runs?.firstOrNull()?.text,
                                 renderer.navigationEndpoint?.watchEndpoint
                             ),
-                            authors = renderer.subtitle?.runs?.map {
+                            authors = renderer.subtitle?.runs?.credits()?.map {
                                 Environment.Info(
                                     name = it.text,
                                     endpoint = it.navigationEndpoint?.browseEndpoint
@@ -204,7 +205,7 @@ data class HomePage(
                                 renderer.title?.runs?.firstOrNull()?.text,
                                 renderer.navigationEndpoint?.watchEndpoint
                             ),
-                            authors = renderer.subtitle?.runs?.map {
+                            authors = renderer.subtitle?.runs?.credits()?.map {
                                 Environment.Info(
                                     name = it.text,
                                     endpoint = it.navigationEndpoint?.browseEndpoint

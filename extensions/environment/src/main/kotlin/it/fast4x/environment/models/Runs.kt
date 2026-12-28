@@ -51,6 +51,15 @@ fun List<Runs.Run>.splitBySeparator(): List<List<Runs.Run>> {
     return res
 }
 
+/**
+ * The people credited in a card's subtitle, without the " • ", ", " and "&" between them. Linked
+ * runs are the artists (or an album, left out); when nothing is linked every remaining run is kept.
+ */
+fun List<Runs.Run>.credits(): List<Runs.Run> {
+    val linked = filter { it.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("MPRE") == false }
+    return linked.ifEmpty { filter { run -> run.text.orEmpty().any(Char::isLetterOrDigit) } }
+}
+
 fun <T> List<T>.oddElements() = filterIndexed { index, _ ->
     index % 2 == 0
 }
