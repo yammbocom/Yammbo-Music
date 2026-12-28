@@ -453,7 +453,7 @@ fun HomePlaylists(
         Database.blacklisted(listOf(BlacklistType.Playlist.name))
     }.collectAsState(initial = null, context = Dispatchers.IO)
 
-    LaunchedEffect(items, search.input) {
+    LaunchedEffect(items, search.input, blacklisted.value) {
         val scrollIndex = if (getViewType() == ViewType.List) lazyListState.firstVisibleItemIndex else lazyGridState.firstVisibleItemIndex
         val scrollOffset = if (getViewType() == ViewType.List) lazyListState.firstVisibleItemScrollOffset else lazyGridState.firstVisibleItemScrollOffset
 
@@ -1467,7 +1467,7 @@ fun HomePlaylists(
         Database.blacklisted(listOf(BlacklistType.Playlist.name))
     }.collectAsState(initial = null, context = Dispatchers.IO)
 
-    LaunchedEffect( items, search.input ) {
+    LaunchedEffect(items, search.input, blacklisted.value) {
         val scrollIndex = lazyGridState.firstVisibleItemIndex
         val scrollOffset = lazyGridState.firstVisibleItemScrollOffset
 

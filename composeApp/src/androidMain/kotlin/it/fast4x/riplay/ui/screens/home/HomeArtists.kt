@@ -203,7 +203,7 @@ fun HomeArtists(
         Database.blacklisted(listOf(BlacklistType.Artist.name))
     }.collectAsState(initial = null, context = Dispatchers.IO)
 
-    LaunchedEffect(items, search.input) {
+    LaunchedEffect(items, search.input, blacklisted.value) {
         // Salvataggio posizione scroll per evitare salti durante il filtro
         val scrollIndex = if (getViewType() == ViewType.List) lazyListState.firstVisibleItemIndex else lazyGridState.firstVisibleItemIndex
         val scrollOffset = if (getViewType() == ViewType.List) lazyListState.firstVisibleItemScrollOffset else lazyGridState.firstVisibleItemScrollOffset
@@ -546,7 +546,7 @@ fun HomeArtists(
         Database.blacklisted(listOf(BlacklistType.Artist.name))
     }.collectAsState(initial = null, context = Dispatchers.IO)
 
-    LaunchedEffect( items, search.input ) {
+    LaunchedEffect(items, search.input, blacklisted.value) {
         val scrollIndex = lazyGridState.firstVisibleItemIndex
         val scrollOffset = lazyGridState.firstVisibleItemScrollOffset
 

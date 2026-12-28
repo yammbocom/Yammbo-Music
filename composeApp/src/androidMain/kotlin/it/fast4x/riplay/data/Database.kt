@@ -118,6 +118,14 @@ interface Database {
     @Query("SELECT * FROM Blacklist WHERE enabled = 1 AND type IN (:types)")
     fun blacklistedN(types: List<String>): List<Blacklist>
 
+    // Blocked songs, plus every known song of a blocked artist or album
+    @Query(
+        "SELECT path FROM Blacklist WHERE enabled = 1 AND type IN ('Song', 'Video') " +
+        "UNION SELECT M.songId FROM SongArtistMap M JOIN Blacklist B ON B.path = M.artistId WHERE B.enabled = 1 AND B.type = 'Artist' " +
+        "UNION SELECT M.songId FROM SongAlbumMap M JOIN Blacklist B ON B.path = M.albumId WHERE B.enabled = 1 AND B.type = 'Album'"
+    )
+    fun blockedSongIds(): Flow<List<String>>
+
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
     @Transaction
     @Query("SELECT * FROM Song")

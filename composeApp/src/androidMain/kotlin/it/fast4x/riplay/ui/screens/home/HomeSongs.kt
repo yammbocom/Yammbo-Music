@@ -370,13 +370,13 @@ fun HomeSongs(
     // Database Loading Logic
     when (builtInPlaylist) {
         BuiltInPlaylist.All -> {
-            LaunchedEffect(sortBy, sortOrder, filter, showHiddenSongs, includeLocalSongs) {
+            LaunchedEffect(sortBy, sortOrder, filter, showHiddenSongs, includeLocalSongs, blacklisted.value) {
                 Database.songs(sortBy, sortOrder, showHiddenSongs)
                     .collect { items = it.filter { item -> blacklisted.value?.map { it.path }?.contains(item.song.id) == false && !item.song.isRadio } }
             }
         }
         BuiltInPlaylist.Favorites, BuiltInPlaylist.Top, BuiltInPlaylist.Disliked -> {
-            LaunchedEffect(Unit, builtInPlaylist, sortBy, sortOrder, filter, topPlaylistPeriod) {
+            LaunchedEffect(Unit, builtInPlaylist, sortBy, sortOrder, filter, topPlaylistPeriod, blacklisted.value) {
                 if (builtInPlaylist == BuiltInPlaylist.Favorites) {
                     Database.songsFavorites(sortBy, sortOrder)
                         .collect { items = (if (autoShuffle) it.shuffled() else it).filter { item -> blacklisted.value?.map { it.path }?.contains(item.song.id) == false && !item.song.isRadio } }
@@ -1346,7 +1346,7 @@ fun HomeSongs(
 
     when (builtInPlaylist) {
         BuiltInPlaylist.All -> {
-            LaunchedEffect(sortBy, sortOrder, filter, showHiddenSongs, includeLocalSongs) {
+            LaunchedEffect(sortBy, sortOrder, filter, showHiddenSongs, includeLocalSongs, blacklisted.value) {
                 Database.songs(sortBy, sortOrder, showHiddenSongs)
                     .collect { items = it.filter {item -> blacklisted.value?.map { it.path }?.contains(item.song.id) == false && !item.song.isRadio } }
             }
@@ -1354,7 +1354,7 @@ fun HomeSongs(
         BuiltInPlaylist.Favorites,
         BuiltInPlaylist.Top, BuiltInPlaylist.Disliked -> {
 
-            LaunchedEffect(Unit, builtInPlaylist, sortBy, sortOrder, filter, topPlaylistPeriod) {
+            LaunchedEffect(Unit, builtInPlaylist, sortBy, sortOrder, filter, topPlaylistPeriod, blacklisted.value) {
 
                 if (builtInPlaylist == BuiltInPlaylist.Favorites) {
                     Database.songsFavorites(sortBy, sortOrder)

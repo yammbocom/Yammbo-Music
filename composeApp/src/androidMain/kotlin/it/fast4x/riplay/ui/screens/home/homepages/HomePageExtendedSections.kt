@@ -90,6 +90,7 @@ import it.fast4x.riplay.utils.asVideoMediaItem
 import it.fast4x.riplay.utils.colorPalette
 import it.fast4x.riplay.utils.forcePlay
 import it.fast4x.riplay.utils.insertOrUpdateBlacklist
+import it.fast4x.riplay.utils.isBlockedBy
 import it.fast4x.riplay.utils.typography
 import timber.log.Timber
 
@@ -136,21 +137,22 @@ fun HomePageExtendedSections(
     showPlaylistMightLike: Boolean,
     blacklisted: State<List<Blacklist>?>,
 ) {
+    val blockedPaths = remember(blacklisted.value) { blacklisted.value.orEmpty().mapTo(HashSet()) { it.path } }
 
-    val relatedInit by remember(relatedInit, blacklisted.value) { mutableStateOf(
+    val relatedInit by remember(relatedInit, blockedPaths) { mutableStateOf(
         relatedInit?.copy(
                 songs = relatedInit.songs?.filter { item ->
                     item.isHomeSong &&
-                    blacklisted.value?.map { it.path }?.contains(item.key) == false
+                    !item.isBlockedBy(blockedPaths)
                 },
                 artists = relatedInit.artists?.filter { item ->
-                    blacklisted.value?.map { it.path }?.contains(item.key) == false
+                    !item.isBlockedBy(blockedPaths)
                 },
                 playlists = relatedInit.playlists?.filter { item ->
-                    blacklisted.value?.map { it.path }?.contains(item.key) == false
+                    !item.isBlockedBy(blockedPaths)
                 },
                 albums = relatedInit.albums?.filter { item ->
-                    blacklisted.value?.map { it.path }?.contains(item.key) == false
+                    !item.isBlockedBy(blockedPaths)
                 }
             )
         )
@@ -586,40 +588,41 @@ fun MoodAndGenresPart(
     onArtistClick: (String) -> Unit,
     blacklisted: State<List<Blacklist>?>
 ) {
+    val blockedPaths = remember(blacklisted.value) { blacklisted.value.orEmpty().mapTo(HashSet()) { it.path } }
 
-    val discoverPageInit by remember(discoverPageInit) {
+    val discoverPageInit by remember(discoverPageInit, blockedPaths) {
         mutableStateOf(
             discoverPageInit?.copy(
                 newReleaseAlbums = discoverPageInit.newReleaseAlbums.filter { item ->
-                    blacklisted.value?.map { it.path }?.contains(item.key) == false
+                    !item.isBlockedBy(blockedPaths)
                 },
             )
         )
     }
 
-    val localMonthlyPlaylists by remember(localMonthlyPlaylists) { mutableStateOf(
+    val localMonthlyPlaylists by remember(localMonthlyPlaylists, blockedPaths) { mutableStateOf(
         localMonthlyPlaylists.filter { item ->
-                blacklisted.value?.map { it.path }?.contains(item.playlist.id.toString()) == false
+                item.playlist.id.toString() !in blockedPaths
             }
         )
     }
 
-    val chartsPageInit by remember(chartsPageInit) { mutableStateOf(
+    val chartsPageInit by remember(chartsPageInit, blockedPaths) { mutableStateOf(
         chartsPageInit?.copy(
             playlists = chartsPageInit.playlists?.filter { item ->
-                blacklisted.value?.map { it.path }?.contains(item.key) == false
+                !item.isBlockedBy(blockedPaths)
             },
             songs = chartsPageInit.songs?.filter { item ->
-                blacklisted.value?.map { it.path }?.contains(item.key) == false
+                !item.isBlockedBy(blockedPaths)
             },
             artists = chartsPageInit.artists?.filter { item ->
-                blacklisted.value?.map { it.path }?.contains(item.key) == false
+                !item.isBlockedBy(blockedPaths)
             },
             videos = chartsPageInit.videos?.filter { item ->
-                blacklisted.value?.map { it.path }?.contains(item.key) == false
+                !item.isBlockedBy(blockedPaths)
             },
             trending = chartsPageInit.trending?.filter { item ->
-                blacklisted.value?.map { it.path }?.contains(item.key) == false
+                !item.isBlockedBy(blockedPaths)
             }
         )
     ) }
@@ -940,6 +943,7 @@ fun ForYouPart(
     blacklisted: State<List<Blacklist>?>,
     //relatedPageResult: Result<Environment.RelatedPage?>?
 ) {
+    val blockedPaths = remember(blacklisted.value) { blacklisted.value.orEmpty().mapTo(HashSet()) { it.path } }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -963,7 +967,7 @@ fun ForYouPart(
                         .padding(vertical = 4.dp)
                 )
                 LazyRow(contentPadding = endPaddingValues) {
-                    items(it.items.filterNotNull().filter { item -> item.isHomeShelfItem && blacklisted.value?.map { it.path }?.contains(item.key) == false }) { item ->
+                    items(it.items.filterNotNull().filter { item -> item.isHomeShelfItem && !item.isBlockedBy(blockedPaths) }) { item ->
                         when (item) {
                             is Environment.SongItem -> {
                                 Timber.d("Environment homePage SongItem: ${item.info?.name}")

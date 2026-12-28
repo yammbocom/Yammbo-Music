@@ -220,6 +220,23 @@ fun HomePage(
     val blacklisted = remember {
         Database.blacklisted(contentBlacklistTypes)
     }.collectAsState(initial = null, context = Dispatchers.IO)
+    val blockedSongIds by remember { Database.blockedSongIds() }
+        .collectAsState(initial = emptyList(), context = Dispatchers.IO)
+
+    // Filtered when drawn and not when loaded: blocking (or unblocking) shows at once, and the
+    // cached page keeps every item.
+    val blockedPaths = remember(blacklisted.value) { blacklisted.value.orEmpty().mapTo(HashSet()) { it.path } }
+    val shownTrending = trending?.takeIf { it.id !in blockedSongIds }
+    val shownRelated = remember(relatedPage, blockedPaths) {
+        relatedPage?.let {
+            it.copy(
+                songs = it.songs?.filterNot { item -> item.isBlockedBy(blockedPaths) },
+                artists = it.artists?.filterNot { item -> item.isBlockedBy(blockedPaths) },
+                playlists = it.playlists?.filterNot { item -> item.isBlockedBy(blockedPaths) },
+                albums = it.albums?.filterNot { item -> item.isBlockedBy(blockedPaths) }
+            )
+        }
+    }
 
     //var loadedData by rememberPreference(loadedDataKey, false)
 
@@ -233,14 +250,6 @@ fun HomePage(
     // Walks the rest of the Home feed after the first page. Lives in refreshScope: it dies with the
     // tab and is resumed from HomeDataCache.homeContinuation when the tab is entered again.
     var continuationJob by remember { mutableStateOf<Job?>(null) }
-
-    // blacklist == null means the Flow has not answered yet: treat it as "no entries"
-    fun isNotBlacklisted(key: String): Boolean =
-        blacklisted.value?.none { bl -> bl.path == key } ?: true
-
-    // Also hides what belongs to a blocked artist or album
-    fun isNotBlacklisted(item: Environment.Item): Boolean =
-        !item.isBlockedBy(blacklisted.value.orEmpty().mapTo(HashSet()) { it.path })
 
     // The disk snapshot is only valid for the same country, content country and login state
     fun homeDiskKey(): String =
@@ -364,6 +373,7 @@ fun HomePage(
 
     suspend fun loadRelated() {
         try {
+            val blockedSongs = Database.blockedSongIds().first().toHashSet()
             val song: Song? = when (playEventType) {
                 PlayEventsType.MostPlayed -> {
                     val thirtyDaysMs = 30L * 24L * 60L * 60L * 1000L
@@ -375,7 +385,7 @@ fun HomePage(
                         limit = 30,
                         period = thirtyDaysMs
                     ).distinctUntilChanged().first().firstOrNull { item ->
-                        item.isHomeSong && isNotBlacklisted(item.id)
+                        item.isHomeSong && item.id !in blockedSongs
                     }
                 }
 
@@ -386,7 +396,7 @@ fun HomePage(
                     (if (playEventType == PlayEventsType.LastPlayed) songs else songs.shuffled())
                         .firstOrNull { item ->
                             // Never seed (nor "play all") from a station, podcast or video
-                            isNotBlacklisted(item.id)
+                            item.id !in blockedSongs
                         }
                 }
             }
@@ -416,14 +426,7 @@ fun HomePage(
                 if (relatedPage == null || HomeDataCache.relatedFromDisk) {
                     val fetched = withTimeoutOrNull(20_000L) {
                         Environment.relatedPage(NextBody(videoId = effectiveSongId))
-                    }?.getOrNull()?.onlySongs()?.let {
-                        it.copy(
-                            songs = it.songs?.filter { item -> isNotBlacklisted(item) },
-                            artists = it.artists?.filter { item -> isNotBlacklisted(item) },
-                            playlists = it.playlists?.filter { item -> isNotBlacklisted(item) },
-                            albums = it.albums?.filter { item -> isNotBlacklisted(item) }
-                        )
-                    }
+                    }?.getOrNull()?.onlySongs()
                     if (fetched != null) {
                         relatedPage = fetched
                         HomeDataCache.relatedPage = fetched
@@ -660,14 +663,14 @@ fun HomePage(
 
                 // Nothing to show once loading is over (e.g. a brand-new account whose seed
                 // found no picks): hide the whole section instead of a header over an empty gap.
-                val hasQuickPicks = trending != null || !relatedPage?.songs.isNullOrEmpty()
+                val hasQuickPicks = shownTrending != null || !shownRelated?.songs.isNullOrEmpty()
                 if (showTips && (hasQuickPicks || quickPicksLoading)) {
                     // Yammbo Noir: the picks open on a hero card over the first pick's cover. The
                     // sort order is the eyebrow, tapping the title changes it, the circle plays.
-                    val heroImage = (trending?.thumbnailUrl
-                        ?: relatedPage?.songs?.firstOrNull()?.thumbnail?.url).thumbnail(720)
-                    val heroArtists = (listOfNotNull(trending?.artistsText) +
-                            relatedPage?.songs.orEmpty().mapNotNull { song ->
+                    val heroImage = (shownTrending?.thumbnailUrl
+                        ?: shownRelated?.songs?.firstOrNull()?.thumbnail?.url).thumbnail(720)
+                    val heroArtists = (listOfNotNull(shownTrending?.artistsText) +
+                            shownRelated?.songs.orEmpty().mapNotNull { song ->
                                 song.authors?.firstOrNull()?.name
                             })
                         .flatMap { it.split(", ") }
@@ -681,8 +684,8 @@ fun HomePage(
                         else -> null
                     }
                     // Distinct covers for the hero's mosaic: songs of one album share theirs.
-                    val heroImages = (listOfNotNull(trending?.thumbnailUrl) +
-                            relatedPage?.songs.orEmpty().mapNotNull { it.thumbnail?.url })
+                    val heroImages = (listOfNotNull(shownTrending?.thumbnailUrl) +
+                            shownRelated?.songs.orEmpty().mapNotNull { it.thumbnail?.url })
                         .map { it.thumbnail(480) }
                         .filterNotNull()
                         .distinct()
@@ -730,8 +733,8 @@ fun HomePage(
                         },
                         onPlay = {
                             binder?.stopRadio()
-                            trending?.let { binder?.player?.forcePlay(it.asMediaItem) }
-                            binder?.player?.addMediaItems(relatedPage?.songs?.map { it.asMediaItem }
+                            shownTrending?.let { binder?.player?.forcePlay(it.asMediaItem) }
+                            binder?.player?.addMediaItems(shownRelated?.songs?.map { it.asMediaItem }
                                 ?: emptyList())
                         }
                     )
@@ -741,17 +744,17 @@ fun HomePage(
 
                     // While the picks are still loading the final 3 rows are already reserved, so the
                     // sections below do not jump down when they arrive
-                    val quickPicksPending = relatedPage == null && quickPicksLoading
+                    val quickPicksPending = shownRelated == null && quickPicksLoading
                     // Once loaded, only as many rows as there are picks: a single song in a grid
                     // sized for three left a large blank gap above the next section.
-                    val quickPicksCount = (if (trending != null) 1 else 0) +
-                            (relatedPage?.songs?.distinctBy { it.key }?.size?.minus(if (trending == null) 0 else 1)
+                    val quickPicksCount = (if (shownTrending != null) 1 else 0) +
+                            (shownRelated?.songs?.distinctBy { it.key }?.size?.minus(if (shownTrending == null) 0 else 1)
                                 ?.coerceAtLeast(0) ?: 0)
                     val quickPicksRows = if (quickPicksPending) 3 else quickPicksCount.coerceIn(1, 3)
 
                     Box(Modifier.cascadeEntry(5)) {
                     SkeletonSwap(
-                        loading = quickPicksPending && trending == null,
+                        loading = quickPicksPending && shownTrending == null,
                         skeleton = {
                             QuickPicksSkeleton(
                                 rows = 3,
@@ -771,7 +774,7 @@ fun HomePage(
                                     .height(Dimensions.itemsVerticalPadding * quickPicksRows * 9)
                                 //.height((songThumbnailSizeDp + Dimensions.itemsVerticalPadding * 2) * 4)
                             ) {
-                                trending?.let { song ->
+                                shownTrending?.let { song ->
                                     item(key = "trending#${song.id}", contentType = "song") {
                                         //val isLocal by remember { derivedStateOf { song.asMediaItem.isLocal } }
                                         //var forceRecompose by remember { mutableStateOf(false) }
@@ -844,8 +847,8 @@ fun HomePage(
                                 }
 
                                 items(
-                                    items = relatedPage?.songs?.distinctBy { it.key }
-                                        ?.dropLast(if (trending == null) 0 else 1)
+                                    items = shownRelated?.songs?.distinctBy { it.key }
+                                        ?.dropLast(if (shownTrending == null) 0 else 1)
                                         ?: emptyList(),
                                     key = Environment.SongItem::key,
                                     contentType = { "song" }
@@ -922,12 +925,12 @@ fun HomePage(
 
                 // From the same related page as the quick picks: what it says beyond songs.
                 HomeBecauseYouListened(
-                    seedArtist = trending?.artistsText,
-                    albums = relatedPage?.albums,
+                    seedArtist = shownTrending?.artistsText,
+                    albums = shownRelated?.albums,
                     navController = navController
                 )
 
-                HomeSimilarArtists(artists = relatedPage?.artists, navController = navController)
+                HomeSimilarArtists(artists = shownRelated?.artists, navController = navController)
 
                 SkeletonSwap(
                     loading = discoverPage == null && discoverLoading && showNewAlbums,
@@ -946,8 +949,11 @@ fun HomePage(
                         val preferredNames = remember(preferitesArtists) {
                             preferitesArtists.map { it.name }.toSet()
                         }
-                        val newReleaseAlbumsFiltered = remember(page, preferredNames) {
-                            page.newReleaseAlbums.filter { album ->
+                        val newReleaseAlbumsDistinct = remember(page, blockedPaths) {
+                            page.newReleaseAlbums.filterNot { it.isBlockedBy(blockedPaths) }.distinctBy { it.key }
+                        }
+                        val newReleaseAlbumsFiltered = remember(newReleaseAlbumsDistinct, preferredNames) {
+                            newReleaseAlbumsDistinct.filter { album ->
                                 val apiAuthorsNames = album.authors?.map { it.name } ?: emptyList()
 
                                 apiAuthorsNames.any { apiName ->
@@ -957,9 +963,6 @@ fun HomePage(
                                     }
                                 }
                             }
-                        }
-                        val newReleaseAlbumsDistinct = remember(page) {
-                            page.newReleaseAlbums.distinctBy { it.key }
                         }
                         val newReleaseAlbumsFilteredDistinct = remember(newReleaseAlbumsFiltered) {
                             newReleaseAlbumsFiltered.distinctBy { it.key }
@@ -1035,7 +1038,7 @@ fun HomePage(
                     contentPadding = endPaddingValues
                 )
 
-                HomePlaylistsForYou(playlists = relatedPage?.playlists, navController = navController)
+                HomePlaylistsForYou(playlists = shownRelated?.playlists, navController = navController)
 
                 HomeLiveRadioSection(
                     thumbnailSizeDp = albumThumbnailSizeDp,
@@ -1075,8 +1078,8 @@ fun HomePage(
                                     .padding(vertical = 4.dp)
                             )
                             // Filtered once per page/blacklist change, not on every recomposition
-                            val shelfItems = remember(it.items, blacklisted.value) {
-                                it.items.filterNotNull().filter { item -> item.isHomeShelfItem && isNotBlacklisted(item) }
+                            val shelfItems = remember(it.items, blockedPaths) {
+                                it.items.filterNotNull().filter { item -> item.isHomeShelfItem && !item.isBlockedBy(blockedPaths) }
                             }
                             LazyRow(contentPadding = endPaddingValues) {
                                 // Index in the key: a shelf can repeat a key (or have an empty one)

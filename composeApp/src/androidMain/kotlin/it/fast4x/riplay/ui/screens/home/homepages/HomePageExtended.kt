@@ -48,6 +48,7 @@ import it.fast4x.environment.models.bodies.NextBody
 import it.fast4x.environment.requests.HomePage
 import it.fast4x.environment.requests.chartsPageComplete
 import it.fast4x.environment.requests.discoverPage
+import it.fast4x.riplay.utils.contentBlacklistTypes
 import it.fast4x.riplay.utils.contentCountryCode
 import it.fast4x.environment.requests.relatedPage
 import it.fast4x.riplay.data.Database
@@ -61,7 +62,6 @@ import it.fast4x.riplay.enums.UiType
 import it.fast4x.riplay.data.models.Artist
 import it.fast4x.riplay.data.models.PlaylistPreview
 import it.fast4x.riplay.data.models.Song
-import it.fast4x.riplay.enums.BlacklistType
 import it.fast4x.riplay.enums.HomePageSection
 import it.fast4x.riplay.enums.HomeType
 import it.fast4x.riplay.ui.components.CollapsingTitleEffect
@@ -190,8 +190,10 @@ fun HomePageExtended(
     val parentalControlEnabled by rememberPreference(parentalControlEnabledKey, false)
 
     val blacklisted = remember {
-        Database.blacklisted(listOf(BlacklistType.Song.name, BlacklistType.Video.name))
+        Database.blacklisted(contentBlacklistTypes)
     }.collectAsState(initial = null, context = Dispatchers.IO)
+    val blockedSongIds by remember { Database.blockedSongIds() }
+        .collectAsState(initial = emptyList(), context = Dispatchers.IO)
 
     var loadedData by rememberPreference(loadedDataKey, false)
 
@@ -205,13 +207,14 @@ fun HomePageExtended(
 
         runCatching {
             val quickPicksJob = refreshScope.launch(Dispatchers.IO) {
+                val blockedSongs = Database.blockedSongIds().first().toHashSet()
                 when (playEventType) {
                     PlayEventsType.MostPlayed -> {
                         // Songs only (no podcasts, videos or stations), over a wide window so the
                         // filter in Kotlin still leaves a seed
                         val songs = Database.trendingSongsOnly(30).distinctUntilChanged().first()
                         val song = songs.firstOrNull { item ->
-                            item.isHomeSong && (blacklisted.value?.none { bl -> bl.path == item.id } ?: true)
+                            item.isHomeSong && item.id !in blockedSongs
                         }
                         val songId = if (song?.isLocal == true) song.mediaId else song?.id
 
@@ -244,7 +247,7 @@ fun HomePageExtended(
                         val song = (if (playEventType == PlayEventsType.LastPlayed) songs
                             else songs.shuffled()).firstOrNull { item ->
                             // Never seed (nor "play all") from a station, podcast or video
-                            blacklisted.value?.none { bl -> bl.path == item.id } ?: true
+                            item.id !in blockedSongs
                         }
                         val songId = if (song?.isLocal == true) song.mediaId else song?.id
                         Timber.d("HomePage Last played song $song relatedPageResult $relatedPageResult songId $songId")
@@ -554,7 +557,7 @@ fun HomePageExtended(
             menuState = menuState,
             onPlayEventTypeClick = { playEventType = it },
             binder = binder,
-            trending = trending,
+            trending = trending?.takeIf { it.id !in blockedSongIds },
             relatedInit = relatedInit,
             quickPicksLoading = quickPicksLoading,
             onLiveRadioClick = onLiveRadioClick,
