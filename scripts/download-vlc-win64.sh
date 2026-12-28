@@ -22,7 +22,14 @@ ZIP_URL="https://download.videolan.org/pub/videolan/vlc/${VLC_VER}/win64/vlc-${V
 echo "[vlc] downloading $ZIP_URL"
 curl -fsSL -o "$TMP/vlc.zip" "$ZIP_URL"
 echo "[vlc] extracting"
-unzip -q "$TMP/vlc.zip" -d "$TMP/extract"
+mkdir -p "$TMP/extract"
+if command -v unzip >/dev/null 2>&1; then
+  unzip -q "$TMP/vlc.zip" -d "$TMP/extract"
+else
+  # Git Bash no longer ships unzip on the GitHub runners. The tar that comes with Windows reads zip
+  # files; the GNU tar of Git Bash does not, hence the full path.
+  "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$TMP/vlc.zip")" -C "$(cygpath -w "$TMP/extract")"
+fi
 
 mkdir -p "$DEST"
 SRC="$TMP/extract/vlc-${VLC_VER}"

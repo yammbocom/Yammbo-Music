@@ -106,3 +106,16 @@ jobs:
 
       - name: Compile desktop (JVM) sources
         run: chmod +x gradlew && ./gradlew :composeApp:compileKotlinDesktop --no-daemon --stacktrace
+
+  # Desktop Release only runs after a tag; try its Windows download step here, where a tool missing
+  # from the runner image can still be fixed in time.
+  desktop-vlc-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Download VLC native libraries
+        shell: bash
+        run: bash scripts/download-vlc-win64.sh
