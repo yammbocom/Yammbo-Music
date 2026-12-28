@@ -62,6 +62,8 @@ import it.fast4x.environment.EnvironmentExt
 import it.fast4x.environment.models.NavigationEndpoint
 import it.fast4x.environment.models.bodies.NextBody
 import it.fast4x.environment.requests.discoverPage
+import it.fast4x.riplay.utils.contentBlacklistTypes
+import it.fast4x.riplay.utils.isBlockedBy
 import it.fast4x.riplay.utils.contentCountryCode
 import it.fast4x.environment.requests.relatedPage
 import it.fast4x.riplay.data.Database
@@ -73,7 +75,6 @@ import it.fast4x.riplay.enums.NavigationBarPosition
 import it.fast4x.riplay.enums.PlayEventsType
 import it.fast4x.riplay.enums.UiType
 import it.fast4x.riplay.data.models.Artist
-import it.fast4x.riplay.enums.BlacklistType
 import it.fast4x.riplay.enums.NavRoutes
 import it.fast4x.riplay.ui.screens.home.HomePodcastsSection
 import it.fast4x.riplay.ui.screens.home.HomeLiveRadioSection
@@ -217,7 +218,7 @@ fun HomePage(
     var selectedCountryCode by rememberPreference(selectedCountryCodeKey, Countries.ZZ)
 
     val blacklisted = remember {
-        Database.blacklisted(listOf(BlacklistType.Song.name, BlacklistType.Video.name))
+        Database.blacklisted(contentBlacklistTypes)
     }.collectAsState(initial = null, context = Dispatchers.IO)
 
     //var loadedData by rememberPreference(loadedDataKey, false)
@@ -236,6 +237,10 @@ fun HomePage(
     // blacklist == null means the Flow has not answered yet: treat it as "no entries"
     fun isNotBlacklisted(key: String): Boolean =
         blacklisted.value?.none { bl -> bl.path == key } ?: true
+
+    // Also hides what belongs to a blocked artist or album
+    fun isNotBlacklisted(item: Environment.Item): Boolean =
+        !item.isBlockedBy(blacklisted.value.orEmpty().mapTo(HashSet()) { it.path })
 
     // The disk snapshot is only valid for the same country, content country and login state
     fun homeDiskKey(): String =
@@ -413,10 +418,10 @@ fun HomePage(
                         Environment.relatedPage(NextBody(videoId = effectiveSongId))
                     }?.getOrNull()?.onlySongs()?.let {
                         it.copy(
-                            songs = it.songs?.filter { item -> isNotBlacklisted(item.key) },
-                            artists = it.artists?.filter { item -> isNotBlacklisted(item.key) },
-                            playlists = it.playlists?.filter { item -> isNotBlacklisted(item.key) },
-                            albums = it.albums?.filter { item -> isNotBlacklisted(item.key) }
+                            songs = it.songs?.filter { item -> isNotBlacklisted(item) },
+                            artists = it.artists?.filter { item -> isNotBlacklisted(item) },
+                            playlists = it.playlists?.filter { item -> isNotBlacklisted(item) },
+                            albums = it.albums?.filter { item -> isNotBlacklisted(item) }
                         )
                     }
                     if (fetched != null) {
@@ -1071,7 +1076,7 @@ fun HomePage(
                             )
                             // Filtered once per page/blacklist change, not on every recomposition
                             val shelfItems = remember(it.items, blacklisted.value) {
-                                it.items.filterNotNull().filter { item -> item.isHomeShelfItem && isNotBlacklisted(item.key) }
+                                it.items.filterNotNull().filter { item -> item.isHomeShelfItem && isNotBlacklisted(item) }
                             }
                             LazyRow(contentPadding = endPaddingValues) {
                                 // Index in the key: a shelf can repeat a key (or have an empty one)

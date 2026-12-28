@@ -206,8 +206,10 @@ data class OnlineRadio (
             }
 
         withContext(Dispatchers.IO) {
+            val blocked = Database.blacklistedN(contentBlacklistTypes).mapTo(HashSet()) { it.path }
             mediaItems = mediaItems?.filter {
-                (Database.getLikedAt(it.mediaId) != -1L)
+                // The song the radio starts from was picked by the listener: it always stays
+                (Database.getLikedAt(it.mediaId) != -1L) && (it.mediaId == videoId || !it.isBlockedBy(blocked))
             }?.distinct()
         }
 
