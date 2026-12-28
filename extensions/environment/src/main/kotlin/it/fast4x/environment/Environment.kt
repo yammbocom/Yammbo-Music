@@ -52,6 +52,7 @@ import it.fast4x.environment.models.bodies.PlaylistDeleteBody
 import it.fast4x.environment.models.bodies.SubscribeBody
 import it.fast4x.environment.utils.EnvironmentLocale
 import it.fast4x.environment.utils.EnvironmentPreferences
+import it.fast4x.environment.utils.FallbackDns
 import it.fast4x.environment.utils.ProxyPreferences
 import it.fast4x.environment.utils.getProxy
 import it.fast4x.environment.utils.parseCookieString
@@ -140,19 +141,21 @@ object Environment {
                // val dnsCache = Cache(File("cacheDir", "okhttpcache"), 10 * 1024 * 1024)
                // val bootstrapClient = OkHttpClient.Builder().cache(dnsCache).build()
                 val bootstrapClient = OkHttpClient.Builder().build()
-                val googleDns = DnsOverHttps.Builder().client(bootstrapClient)
+                // A blocked DNS-over-HTTPS server must fail fast for the system DNS to take over
+                val dohClient = bootstrapClient.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+                val googleDns = DnsOverHttps.Builder().client(dohClient)
                     .url("https://dns.google/dns-query".toHttpUrl())
                     .bootstrapDnsHosts(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("8.8.4.4")).build()
-                val cloudflareDns = DnsOverHttps.Builder().client(bootstrapClient)
+                val cloudflareDns = DnsOverHttps.Builder().client(dohClient)
                     .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
                     .bootstrapDnsHosts(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1")).build()
-                val openDns = DnsOverHttps.Builder().client(bootstrapClient)
+                val openDns = DnsOverHttps.Builder().client(dohClient)
                     .url("https://doh.opendns.com/dns-query".toHttpUrl())
                     .bootstrapDnsHosts(InetAddress.getByName("208.67.222.222"), InetAddress.getByName("208.67.220.220")).build()
-                val adGuardDns = DnsOverHttps.Builder().client(bootstrapClient)
+                val adGuardDns = DnsOverHttps.Builder().client(dohClient)
                     .url("https://unfiltered.adguard-dns.com/dns-query".toHttpUrl()).build()
                 val customDns = this@Environment.customDnsToUse?.let {
-                    DnsOverHttps.Builder().client(bootstrapClient)
+                    DnsOverHttps.Builder().client(dohClient)
                         .url(it.toHttpUrl()).build()
                 } ?: googleDns
                 val dns: DnsOverHttps = when (this@Environment.dnsToUse) {
@@ -164,7 +167,7 @@ object Environment {
                     else -> googleDns
                 }
 
-                val clientWithDns = bootstrapClient.newBuilder().dns(dns).build()
+                val clientWithDns = bootstrapClient.newBuilder().dns(FallbackDns(dns)).build()
                 preconfigured = clientWithDns
             }
 

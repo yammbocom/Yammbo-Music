@@ -25,5 +25,5 @@ dependencies {
     implementation(libs.newpipeExt)
     
 
-    //testImplementation(libs.junit)
+    testImplementation(kotlin("test"))
 }
