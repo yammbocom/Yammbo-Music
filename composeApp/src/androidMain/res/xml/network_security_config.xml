@@ -3,35 +3,40 @@
     <!--
         Certificate pinning for the Yammbo Music backend.
 
-        Pins (defense in depth: 4 SPKI pins so cert/CA rotation doesn't brick the app):
-          1. Current leaf  (CN=yammbo.com,    Google Trust Services, ~90d rotation)
-          2. Current inter (Google Trust Services WE1, valid until 2029)
-          3. Backup leaf   (CN=music.yammbo.com, Let's Encrypt, kept for failback to LE)
-          4. Backup inter  (Let's Encrypt R13)
+        We pin authorities, never our own leaf: Cloudflare renews the leaf every ~90 days with a
+        new key, and it also changes the intermediate without notice (WE1 to WE6 on 2026-12-22).
+        A pin set that only knew WE1 would have locked every installed app out of the backend at
+        the next renewal. The roots below cover any intermediate those authorities use.
 
-        `expiration` is a failsafe — after this date Android silently disables
-        pinning for this domain, preventing a bricked release from locking out
-        users. Renew the pins (and bump expiration) before this date.
+        `expiration` is a failsafe: after this date Android silently disables pinning for this
+        domain, so an app that never updates is not locked out. Bump it when reviewing the pins.
 
-        How to regenerate pins:
-          echo | openssl s_client -servername music.yammbo.com \
-            -connect music.yammbo.com:443 -showcerts 2>/dev/null \
-            | openssl x509 -pubkey -noout \
+        How to compute the pin of a CA certificate (roots: https://pki.goog/repository/ and
+        https://letsencrypt.org/certificates/):
+          openssl x509 -inform der -in root.der -pubkey -noout \
             | openssl pkey -pubin -outform der \
             | openssl dgst -sha256 -binary \
             | openssl enc -base64
     -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">music.yammbo.com</domain>
-        <pin-set expiration="2027-04-30">
-            <!-- Leaf: CN=yammbo.com (GTS, since 2026-04-21) -->
-            <pin digest="SHA-256">4oU1hI8IrAHZACTpAkXw7HLQk3DEDAP/Diwa/w4E1Rg=</pin>
+        <pin-set expiration="2027-12-31">
+            <!-- Root: GTS Root R4 (ECDSA, the chain served today) -->
+            <pin digest="SHA-256">mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=</pin>
             <!-- Intermediate: Google Trust Services WE1 (valid until 2029) -->
             <pin digest="SHA-256">kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=</pin>
-            <!-- Backup leaf: CN=music.yammbo.com (Let's Encrypt, pre-2026-04-21) -->
-            <pin digest="SHA-256">qxxFuw13Fr8NIbByH89KPM01HH5eB2fBH7ETL5XYJ3k=</pin>
-            <!-- Backup intermediate: Let's Encrypt R13 -->
-            <pin digest="SHA-256">AlSQhgtJirc8ahLyekmtX+Iw+v46yPYRLJt9Cq1GlB0=</pin>
+            <!-- Intermediate: Google Trust Services WE6 (valid until 2029) -->
+            <pin digest="SHA-256">LALux7WpkARY21N7EPPZqijs9P2Bo+RQ97hpPADIcnI=</pin>
+            <!-- Root: GTS Root R1 (RSA) -->
+            <pin digest="SHA-256">hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=</pin>
+            <!-- Backup authority, Let's Encrypt: ISRG Root X1 -->
+            <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>
+            <!-- Backup authority, Let's Encrypt: ISRG Root X2 -->
+            <pin digest="SHA-256">diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=</pin>
+            <!-- Backup authority, Let's Encrypt: Root YE -->
+            <pin digest="SHA-256">sCkq5UWXjg+7mKu9lMhhYF5bGLsy7VI/UNW3tccdR7w=</pin>
+            <!-- Backup authority, Let's Encrypt: Root YR -->
+            <pin digest="SHA-256">fk6IOKit1ild5647BH06ujSIq5XbCgqlbYl6ANhhi88=</pin>
         </pin-set>
         <!-- No user trust anchors here: user-installed CAs cannot MITM music.yammbo.com -->
         <trust-anchors>
