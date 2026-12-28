@@ -339,8 +339,8 @@ android {
         applicationId = "com.yambo.music"
         minSdk = 24
         targetSdk = 36
-        versionCode = 164
-        versionName = "0.7.164"
+        versionCode = 165
+        versionName = "0.7.165"
 
         multiDexEnabled = true
 
