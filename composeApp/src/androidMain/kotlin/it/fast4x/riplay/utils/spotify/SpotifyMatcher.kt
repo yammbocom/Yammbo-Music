@@ -1,17 +1,24 @@
 package it.fast4x.riplay.utils.spotify
 
+import android.os.SystemClock
 import it.fast4x.environment.Environment
 import it.fast4x.environment.models.bodies.SearchBody
 import it.fast4x.environment.requests.searchPage
 import it.fast4x.environment.utils.from
+import io.ktor.client.plugins.ResponseException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
@@ -24,8 +31,21 @@ import kotlin.math.abs
  */
 object SpotifyMatcher {
 
-    private const val CONCURRENCY = 4
+    private const val CONCURRENCY = 2
     private const val CANDIDATES = 8
+
+    /**
+     * Time between two searches. A long list searched at full speed makes YouTube refuse every
+     * search from this network for a while, the ones the user types included.
+     */
+    private const val SEARCH_SPACING_MS = 1_000L
+    private const val MAX_REMEMBERED = 2_000
+
+    private val pace = Mutex()
+    private var lastSearchAt = 0L
+
+    /** Matches of this session, so that an import stopped halfway goes on from there. */
+    private val remembered = ConcurrentHashMap<String, Result.Found>()
 
     private val qualifiers = listOf(
         "live", "en vivo", "acoustic", "acustico", "remix", "instrumental",
@@ -45,6 +65,9 @@ object SpotifyMatcher {
     /**
      * Matches every track, [CONCURRENCY] at a time. The answer keeps the order of [tracks].
      * Same uri, same search: duplicates are looked up once.
+     *
+     * @throws SpotifyImportException with [SpotifyImportException.Reason.SearchRefused] as soon as
+     * YouTube refuses a search: the rest are not sent, they would only make the pause longer.
      */
     suspend fun matchAll(
         tracks: List<SpotifyTrack>,
@@ -56,7 +79,18 @@ object SpotifyMatcher {
         val jobs = tracks.map { track ->
             byUri.getOrPut(track.uri) {
                 async {
-                    semaphore.withPermit { runCatching { match(track) }.getOrElse { Result.Failed } }
+                    semaphore.withPermit {
+                        try {
+                            match(track)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: SpotifyImportException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Timber.w("SpotifyMatcher '${track.title}' failed: ${e.javaClass.simpleName}")
+                            Result.Failed
+                        }
+                    }
                 }
             }
         }
@@ -69,6 +103,9 @@ object SpotifyMatcher {
     }
 
     suspend fun match(track: SpotifyTrack): Result {
+        val memoryKey = "${track.title}|${track.artists}|${track.durationMs}"
+        remembered[memoryKey]?.let { return it }
+
         val artists = artistsOf(track.artists)
         val mainArtists = track.artists.split(',').take(2).joinToString(" ") { it.trim() }
         val queries = listOf(
@@ -88,7 +125,8 @@ object SpotifyMatcher {
                 .maxByOrNull { it.second }
             if (best != null) {
                 Timber.d("SpotifyMatcher '${track.title}' / ${track.artists} -> ${best.first.key} '${best.first.info?.name}' score ${"%.2f".format(best.second)}")
-                return Result.Found(best.first)
+                if (remembered.size >= MAX_REMEMBERED) remembered.clear()
+                return Result.Found(best.first).also { remembered[memoryKey] = it }
             }
         }
         Timber.d("SpotifyMatcher no match for '${track.title}' / ${track.artists} failed=$failed")
@@ -96,9 +134,17 @@ object SpotifyMatcher {
         return if (failed) Result.Failed else Result.NoMatch
     }
 
-    /** One retry on a network failure or timeout; an empty answer is final. */
+    /** Waits for this search's turn, [SEARCH_SPACING_MS] after the previous one. */
+    private suspend fun awaitTurn() = pace.withLock {
+        val wait = lastSearchAt + SEARCH_SPACING_MS - SystemClock.elapsedRealtime()
+        if (wait > 0) delay(wait)
+        lastSearchAt = SystemClock.elapsedRealtime()
+    }
+
+    /** One retry on a network failure or timeout; an empty answer is final, and so is a refusal. */
     private suspend fun search(query: String): List<Environment.SongItem>? {
         repeat(2) {
+            awaitTurn()
             val result = withTimeoutOrNull(12_000) {
                 Environment.searchPage(
                     body = SearchBody(query = query, params = Environment.SearchFilter.Song.value),
@@ -108,6 +154,11 @@ object SpotifyMatcher {
             val items = result?.getOrNull()?.items
             if (items != null) return items
             if (result?.isSuccess == true) return emptyList()
+            val error = result?.exceptionOrNull()
+            val status = (error as? ResponseException)?.response?.status?.value
+            Timber.w("SpotifyMatcher search failed: ${status ?: error?.javaClass?.simpleName ?: "timeout"}")
+            if (status == 403 || status == 429)
+                throw SpotifyImportException(SpotifyImportException.Reason.SearchRefused, "HTTP $status")
         }
         return null
     }

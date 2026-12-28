@@ -34,7 +34,7 @@ data class SpotifyCollection(
 )
 
 class SpotifyImportException(val reason: Reason, message: String) : Exception(message) {
-    enum class Reason { InvalidLink, NotFound, Network, Unparsable, Empty }
+    enum class Reason { InvalidLink, NotFound, Network, Unparsable, Empty, SearchFailed, SearchRefused }
 }
 
 /**

@@ -20,4 +20,8 @@
     <string name="spotify_import_err_network">No se pudo conectar con Spotify. Revisa tu conexión.</string>
     <string name="spotify_import_err_parse">No se pudo leer la lista de Spotify</string>
     <string name="spotify_import_err_none">No se encontró ninguna de sus canciones</string>
+    <string name="import_list_title">Importar lista</string>
+    <string name="import_list_retry">Reintentar</string>
+    <string name="spotify_import_err_search">No se pudo buscar en YouTube Music. Revisa tu conexión.</string>
+    <string name="spotify_import_err_refused">YouTube Music ha frenado las búsquedas porque fueron demasiadas seguidas. Espera un rato y vuelve a intentarlo.</string>
 </resources>

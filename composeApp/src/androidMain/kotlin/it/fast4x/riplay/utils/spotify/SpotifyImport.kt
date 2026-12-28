@@ -71,9 +71,16 @@ object SpotifyImport {
     var errorText by mutableStateOf<String?>(null)
         private set
 
+    /** Set while the import comes from a track list (CSV, Yammbo Music web list), not from a link. */
+    var trackList by mutableStateOf<TrackList?>(null)
+        private set
+
+    class TrackList(val name: String, val tracks: List<SpotifyTrack>)
+
     fun openDialog(prefill: String? = null) {
         if (!running) {
             errorText = null
+            trackList = null
             if (!prefill.isNullOrBlank()) linkDraft = prefill
         }
         dialogVisible = true
@@ -81,7 +88,10 @@ object SpotifyImport {
 
     fun closeDialog() {
         dialogVisible = false
-        if (!running) errorText = null
+        if (!running) {
+            errorText = null
+            trackList = null
+        }
     }
 
     /** Text shared to the app or opened as a link. True when it was a Spotify playlist/album. */
@@ -115,11 +125,16 @@ object SpotifyImport {
         }
     }
 
-    /** Exportify CSV rows: no link to come back to, so no refresh. */
+    /** Exportify CSV rows or a Yammbo Music web list: no link to come back to, so no refresh. */
     fun startFromTracks(name: String, tracks: List<SpotifyTrack>) {
-        launchManual(name) {
+        launchManual(name, TrackList(name, tracks)) {
             importCollection(SpotifyCollection(null, name, tracks), null, null, retryMisses = true)
         }
+    }
+
+    /** The same track list again after a failure. */
+    fun retryTrackList() {
+        trackList?.let { startFromTracks(it.name, it.tracks) }
     }
 
     fun startUpdate(playlistId: Long) {
@@ -147,7 +162,7 @@ object SpotifyImport {
             val due = allSources().filter { now - it.lastImport >= REFRESH_EVERY_MS }
             Timber.d("SpotifyImport auto refresh: ${due.size} due")
             for (source in due) {
-                mutex.withLock {
+                val refused = mutex.withLock {
                     runCatching {
                         if (!playlistExists(source.playlistId)) {
                             removeSource(source.playlistId)
@@ -159,7 +174,9 @@ object SpotifyImport {
                         val collection = SpotifyEmbed.fetch(ref)
                         importCollection(collection, ref.url, source.playlistId, retryMisses = false, reportProgress = false)
                     }.onFailure { Timber.w("SpotifyImport auto refresh ${source.url} failed: ${it.message}") }
+                        .exceptionOrNull().let { (it as? SpotifyImportException)?.reason == SpotifyImportException.Reason.SearchRefused }
                 }
+                if (refused) break
             }
         }
     }
@@ -176,13 +193,14 @@ object SpotifyImport {
         val truncated: Boolean,
     )
 
-    private fun launchManual(name: String?, block: suspend () -> Outcome) {
+    private fun launchManual(name: String?, list: TrackList? = null, block: suspend () -> Outcome) {
         if (running) {
             SmartMessage(string(R.string.spotify_import_busy), type = PopupType.Info, context = appContext())
             return
         }
         running = true
         runningName = name
+        trackList = list
         progressDone = 0
         progressTotal = 0
         errorText = null
@@ -191,6 +209,7 @@ object SpotifyImport {
             running = false
             result.onSuccess { outcome ->
                 dialogVisible = false
+                trackList = null
                 linkDraft = ""
                 val message = if (outcome.isUpdate)
                     string(R.string.spotify_import_updated, outcome.name, outcome.added, outcome.removed, outcome.notFound)
@@ -263,8 +282,11 @@ object SpotifyImport {
         val name = collection.name.ifBlank { "Spotify" }
 
         if (targetPlaylistId == null) {
-            if (desired.isEmpty())
-                throw SpotifyImportException(SpotifyImportException.Reason.Empty, "No song matched")
+            if (desired.isEmpty()) {
+                val reason = if (SpotifyMatcher.Result.Failed in found) SpotifyImportException.Reason.SearchFailed
+                    else SpotifyImportException.Reason.Empty
+                throw SpotifyImportException(reason, "No song matched")
+            }
             val playlistId = dbWrite {
                 val id = insert(Playlist(name = name))
                 desired.forEachIndexed { index, videoId ->
@@ -331,6 +353,8 @@ object SpotifyImport {
         SpotifyImportException.Reason.Network -> string(R.string.spotify_import_err_network)
         SpotifyImportException.Reason.Unparsable -> string(R.string.spotify_import_err_parse)
         SpotifyImportException.Reason.Empty -> string(R.string.spotify_import_err_none)
+        SpotifyImportException.Reason.SearchFailed -> string(R.string.spotify_import_err_search)
+        SpotifyImportException.Reason.SearchRefused -> string(R.string.spotify_import_err_refused)
         null -> string(R.string.spotify_import_err_parse)
     }
 

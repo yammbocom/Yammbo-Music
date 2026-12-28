@@ -71,13 +71,20 @@ private fun SpotifyImportDialog() {
                     .widthIn(min = 280.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.spotify_import_title),
+                    text = stringResource(
+                        if (SpotifyImport.trackList != null) R.string.import_list_title else R.string.spotify_import_title
+                    ),
                     style = typography().m.semiBold,
                     color = colorPalette().text
                 )
                 Spacer(Modifier.height(16.dp))
 
-                if (running) RunningContent() else LinkContent()
+                val failedList = SpotifyImport.trackList
+                when {
+                    running -> RunningContent()
+                    failedList != null -> FailedListContent(failedList.name)
+                    else -> LinkContent()
+                }
             }
         }
     }
@@ -132,6 +139,33 @@ private fun LinkContent() {
             onClick = { SpotifyImport.startFromLink(SpotifyImport.linkDraft.trim()) }
         ) {
             Text(stringResource(R.string.spotify_import_button))
+        }
+    }
+}
+
+/** A track list that could not be imported: there is no link to type, only trying again. */
+@Composable
+private fun FailedListContent(name: String) {
+    Text(text = name, style = typography().s.semiBold, color = colorPalette().text, maxLines = 2)
+    SpotifyImport.errorText?.let { error ->
+        Spacer(Modifier.height(8.dp))
+        Text(text = error, style = typography().xs, color = colorPalette().textSecondary)
+    }
+    Spacer(Modifier.height(24.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = SpotifyImport::closeDialog) {
+            Text(stringResource(R.string.cancel), color = colorPalette().text)
+        }
+        Spacer(Modifier.width(8.dp))
+        Button(
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colorPalette().text,
+                contentColor = colorPalette().background0
+            ),
+            onClick = SpotifyImport::retryTrackList
+        ) {
+            Text(stringResource(R.string.import_list_retry))
         }
     }
 }

@@ -20,4 +20,8 @@
     <string name="spotify_import_err_network">Could not reach Spotify. Check your connection.</string>
     <string name="spotify_import_err_parse">Could not read the Spotify list</string>
     <string name="spotify_import_err_none">None of its songs were found</string>
+    <string name="import_list_title">Import list</string>
+    <string name="import_list_retry">Try again</string>
+    <string name="spotify_import_err_search">Could not search YouTube Music. Check your connection.</string>
+    <string name="spotify_import_err_refused">YouTube Music is refusing searches for now because there were too many in a row. Wait a while and try again.</string>
 </resources>

@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,7 @@ fun LoginScreenTV(
     var code by remember { mutableStateOf<String?>(null) }
     var confirmUrl by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val networkErrorText = stringResource(R.string.auth_forgot_network_error)
     var isGenerating by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf("Generando código...") }
 
@@ -77,7 +79,7 @@ fun LoginScreenTV(
                     error = "Respuesta inválida del servidor"
                 }
             }
-            .onFailure { error = "Error de conexión: ${it.message}" }
+            .onFailure { error = networkErrorText }
         isGenerating = false
     }
 

@@ -72,6 +72,7 @@ import it.fast4x.riplay.utils.colorPalette
 import it.fast4x.riplay.utils.typography
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 private const val CODE_LENGTH = 6
 private const val RESEND_COOLDOWN_SECONDS = 60
@@ -132,6 +133,7 @@ fun VerifyEmailScreen(
 
     val codeIncompleteText = stringResource(R.string.auth_verify_code_incomplete)
     val verifyFailedText = stringResource(R.string.auth_verify_failed)
+    val networkErrorText = stringResource(R.string.auth_forgot_network_error)
     val resendSentText = stringResource(R.string.auth_resend_code_sent)
     val resendFailedText = stringResource(R.string.auth_resend_code_failed)
     val tooManyAttemptsText = stringResource(R.string.auth_too_many_attempts)
@@ -173,7 +175,7 @@ fun VerifyEmailScreen(
                     }
                 }
                 .onFailure { e ->
-                    errorMessage = e.message ?: verifyFailedText
+                    errorMessage = if (e is IOException) networkErrorText else verifyFailedText
                 }
             isVerifying = false
         }
@@ -364,7 +366,7 @@ fun VerifyEmailScreen(
                                     }
                                 }
                                 .onFailure { e ->
-                                    errorMessage = e.message ?: resendFailedText
+                                    errorMessage = if (e is IOException) networkErrorText else resendFailedText
                                 }
                             isResending = false
                         }

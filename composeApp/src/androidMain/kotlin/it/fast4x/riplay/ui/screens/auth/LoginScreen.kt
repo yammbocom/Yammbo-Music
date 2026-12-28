@@ -43,6 +43,7 @@ import it.fast4x.riplay.extensions.yammboapi.YammboAuthManager
 import it.fast4x.riplay.utils.colorPalette
 import it.fast4x.riplay.utils.typography
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 @Composable
 fun LoginScreen(
@@ -60,6 +61,7 @@ fun LoginScreen(
 
     val fillAllFieldsText = stringResource(R.string.auth_fill_all_fields)
     val loginFailedText = stringResource(R.string.auth_login_failed)
+    val networkErrorText = stringResource(R.string.auth_forgot_network_error)
     val noAccountText = stringResource(R.string.auth_no_account)
     val createAccountText = stringResource(R.string.auth_create_account)
 
@@ -94,7 +96,7 @@ fun LoginScreen(
                     }
                 }
                 .onFailure { e ->
-                    errorMessage = e.message ?: loginFailedText
+                    errorMessage = if (e is IOException) networkErrorText else loginFailedText
                 }
             isLoading = false
         }

@@ -36,6 +36,7 @@ import it.fast4x.riplay.extensions.yammboapi.YammboApiService
 import it.fast4x.riplay.extensions.yammboapi.YammboAuthManager
 import it.fast4x.riplay.utils.colorPalette
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 @Composable
 fun RegisterScreen(
@@ -57,6 +58,7 @@ fun RegisterScreen(
     val passwordsNotMatchText = stringResource(R.string.auth_passwords_not_match)
     val passwordMinLengthText = stringResource(R.string.auth_password_min_length)
     val registrationFailedText = stringResource(R.string.auth_registration_failed)
+    val networkErrorText = stringResource(R.string.auth_forgot_network_error)
 
     Column(
         modifier = Modifier
@@ -187,7 +189,7 @@ fun RegisterScreen(
                             }
                         }
                         .onFailure { e ->
-                            errorMessage = e.message ?: registrationFailedText
+                            errorMessage = if (e is IOException) networkErrorText else registrationFailedText
                         }
                     isLoading = false
                 }
