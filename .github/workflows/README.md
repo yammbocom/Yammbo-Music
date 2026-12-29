@@ -42,7 +42,7 @@ Go to **Actions → Release → Run workflow**, enter the version (e.g. `v0.7.73
 1. Checks out source
 2. Decodes the keystore and `google-services.json` into the runner's temp directory (never committed)
 3. Builds the **signed release APK** (`assembleFullRelease`)
-4. Verifies the APK signature with `apksigner`
+4. Verifies the APK signature with `apksigner` and fails unless it carries the certificate of the published app
 5. Computes SHA-256 for integrity verification
 6. Creates a GitHub Release (or updates existing) with the APK attached and auto-generated changelog
 
@@ -61,9 +61,19 @@ Go to **Actions → Release → Run workflow**, enter the version (e.g. `v0.7.73
 
 ---
 
-## `desktop-release.yml` — Windows `.msi` on tag push
+## `test-build.yml` — signed test APK, nothing published
 
-Runs alongside `release.yml` on the same `v*` tag. Builds the Windows desktop installer (`.msi`) and attaches it to the same GitHub Release as the APK.
+Runs on every push to `test/**` or `fix/**`. Push the release candidate there before tagging:
+
+- `build`: signed APK with the same certificate check as `release.yml`, kept as an artifact for 3 days
+- `desktop-compile`: compiles the desktop sources
+- `desktop-vlc-windows`: runs the VLC download on the Windows runner, the step that broke the 0.7.165 installers
+
+---
+
+## `desktop-release.yml` — Windows `.msi` and macOS `.dmg` on tag push
+
+Runs alongside `release.yml` on the same `v*` tag. Builds the desktop installers and attaches them to the same GitHub Release as the APK.
 
 ### Secrets required
 
@@ -77,17 +87,23 @@ Reuses `GOOGLE_SERVICES_JSON_BASE64` — no additional secrets. The installer is
 4. Builds the `.msi` via `./gradlew :composeApp:packageReleaseMsi`
 5. Attaches the installer to the existing GitHub Release (created by `release.yml`) with `append_body: true`
 
-### Matrix build (Windows + macOS + Linux)
+### Matrix build (Windows + macOS)
 
-The workflow uses a 3-entry matrix — each job runs on its native OS runner, downloads the corresponding VLC binaries (`scripts/download-vlc-{win64,mac,linux-x64}.sh`), and produces one installer:
+The workflow uses a 2-entry matrix — each job runs on its native OS runner, downloads the corresponding VLC binaries (`scripts/download-vlc-{win64,mac}.sh`), and produces one installer:
 
 | OS | VLC script | Gradle task | Artifact |
 |---|---|---|---|
 | Windows | `download-vlc-win64.sh` | `packageReleaseMsi` | `YammboMusic-<tag>-win64.msi` |
 | macOS | `download-vlc-mac.sh` | `packageReleaseDmg` | `YammboMusic-<tag>-macos.dmg` |
-| Linux | `download-vlc-linux-x64.sh` | `packageReleaseDeb` | `YammboMusic-<tag>-amd64.deb` |
 
-`fail-fast: false` means one OS failing does not cancel the others.
+`fail-fast: false` means one OS failing does not cancel the others. Linux is not built; the header of the workflow explains why.
+
+### An installer is missing from a release
+
+Go to **Actions → Desktop Release → Run workflow** on `main` and enter the existing tag (e.g. `v0.7.165`). Do not move the tag: that would also rebuild and replace the APK.
+
+- **macOS job cancelled, "not acquired by Runner"**: GitHub had no free macOS machine. Run it again later.
+- **Exit code 127**: a command is missing from the runner image. `unzip` is gone from the Windows one, so the script falls back to the `tar.exe` of Windows.
 
 ### TODO: code signing
 
